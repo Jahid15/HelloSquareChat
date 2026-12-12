@@ -138,6 +138,11 @@ function Bubble({ m }: { m: Msg }) {
         {m.role !== "customer" && <span className="who">{m.role === "bot" ? "AI" : m.meta?.source === "business_suite" ? "Agent (Business Suite)" : "Agent"}</span>}
         {m.image && <a href={media(m.image)} target="_blank" rel="noreferrer"><img src={media(m.image)} alt="Customer photo" /></a>}
         {m.text && <p>{m.text}</p>}
+        {!!m.images?.length && (
+          <div className="photo-strip">
+            {m.images.map((src) => <a key={src} href={media(src)} target="_blank" rel="noreferrer"><img src={media(src)} alt="Product photo sent" loading="lazy" /></a>)}
+          </div>
+        )}
         <span className="time">{new Date(m.created_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
         {(r?.image_matches?.length > 0 || tools.length > 0 || m.meta?.llm_ms != null) && (
           <button className="link small" onClick={() => setOpen((v) => !v)}>{open ? "hide details" : "details"}</button>

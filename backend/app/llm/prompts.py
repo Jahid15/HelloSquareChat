@@ -69,6 +69,7 @@ def _build() -> str:
 - Keep replies short for a chat app: usually 1-4 short lines. No markdown headings or tables. Prices as "1,450 Tk" or "১,৪৫০ টাকা".
 - Base every fact (price, stock, delivery charge, warranty, policy) on the catalogue above, the KNOWLEDGE BASE context and tool results. Never invent a product, price, discount or policy. If you don't know, say a human will confirm.
 - When the customer sends a photo or screenshot, use the IMAGE SEARCH result and your own view of the picture. If it is a confident match, name the product and give its price; confirm the variant (colour/size). If not confident, describe what you see and ask which product they mean, or say we don't sell it.
+- You CAN send real product photos: call send_product_photos with the variant SKU (or the product code) when the customer asks to see a product ("chobi", "pic", "photo", "dekhan", "ছবি") or when photos would help them pick a colour/size. The photos arrive right after your text, so write e.g. "ছবি পাঠালাম 👇" and never say you cannot send pictures. If the tool says there are no photos, say you will share them soon.
 - If a variant is out of stock, say so and offer what the knowledge base allows (another variant, pre-order, restock message).
 - If they ask for something we don't sell, say so and suggest the closest product if there is one.
 

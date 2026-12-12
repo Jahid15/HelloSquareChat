@@ -55,6 +55,7 @@ def health():
 
 def _msg_out(m: Message) -> dict:
     return {"id": m.id, "role": m.role, "text": m.text, "image": f"/media/{m.image}" if m.image else None,
+            "images": [f"/media/{x}" for x in (m.meta or {}).get("images", [])],
             "meta": m.meta, "created_at": iso(m.created_at)}
 
 
@@ -72,7 +73,7 @@ async def web_chat(session_id: str = Form(...), text: str = Form(""), name: str 
     if not text.strip() and not data:
         raise HTTPException(400, "send text or an image")
     out = await run_in_threadpool(_web_handle, Incoming("web", session_id[:120], text.strip() or None, data, name or None))
-    return {"reply": out.text, "conversation_id": out.conversation_id}
+    return {"reply": out.text, "images": [f"/media/{x}" for x in out.images], "conversation_id": out.conversation_id}
 
 
 @router.get("/chat/{session_id}")

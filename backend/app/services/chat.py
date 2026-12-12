@@ -2,7 +2,7 @@
 import io
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from PIL import Image
@@ -33,6 +33,7 @@ class Outgoing:
     text: str | None        # None: no automatic reply (conversation is with a human)
     message_id: int | None
     conversation_id: int
+    images: list[str] = field(default_factory=list)  # product photos (paths under DATA_DIR) sent after the text
 
 
 def get_conversation(db: Session, channel: str, external_id: str, name: str | None = None) -> Conversation:
@@ -92,12 +93,15 @@ def handle_incoming(db: Session, inc: Incoming) -> Outgoing:
         reply_meta = {"tools": result.tools_used, "usage": result.usage, "llm_ms": result.ms,
                       "retrieval_ms": retrieval.ms, "model": s.claude_model if s.llm_mode != "mock" else "mock"}
         text = result.text
+        images = result.images[:5]
+        if images:
+            reply_meta["images"] = images
     except Exception as e:  # LLM outage: never leave the customer without an answer
         log.exception("agent failed")
         db.rollback()
         conv = db.get(Conversation, conv.id)
         conv.mode, conv.status, conv.handover_reason = "human", "needs_human", f"AI error: {type(e).__name__}"
-        text, reply_meta = HANDOVER_FAIL_TEXT, {"error": str(e)[:300]}
+        text, reply_meta, images = HANDOVER_FAIL_TEXT, {"error": str(e)[:300]}, []
 
     if conv.status == "needs_human":
         conv.unread += 1
@@ -105,7 +109,7 @@ def handle_incoming(db: Session, inc: Incoming) -> Outgoing:
     db.add(bot)
     conv.last_message_at = datetime.now(timezone.utc)
     db.commit()
-    return Outgoing(text, bot.id, conv.id)
+    return Outgoing(text, bot.id, conv.id, images)
 
 
 def agent_reply(db: Session, conv: Conversation, text: str) -> Message:

@@ -93,6 +93,11 @@ export default function TestChat() {
                 {m.role === "agent" && <span className="who">Team member</span>}
                 {m.image && <img src={m.image.startsWith("blob:") ? m.image : media(m.image)} alt="Sent photo" />}
                 {m.text && <p>{m.text}</p>}
+                {!!m.images?.length && (
+                  <div className="photo-strip">
+                    {m.images.map((src) => <a key={src} href={media(src)} target="_blank" rel="noreferrer"><img src={media(src)} alt="Product photo" loading="lazy" /></a>)}
+                  </div>
+                )}
               </div>
             </div>
           ))}

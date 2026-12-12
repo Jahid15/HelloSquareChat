@@ -6,7 +6,9 @@ One Meta app serves both. Webhook URLs:
 """
 import hashlib
 import hmac
+import json
 import logging
+import mimetypes
 from collections import OrderedDict
 
 import httpx
@@ -15,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..config import get_settings
 from ..db import SessionLocal
+from ..kb import storage
 from ..models import Message
 from ..services.chat import Incoming, get_conversation, handle_incoming
 
@@ -23,6 +26,16 @@ router = APIRouter(prefix="/webhooks", tags=["meta"])
 
 BOT_TAG = "gg-bot"          # metadata we attach to our own Messenger sends
 _seen: OrderedDict[str, None] = OrderedDict()  # Meta retries webhooks: drop duplicates
+# Uploaded product photos are reused: Messenger attachment ids never expire, WhatsApp media ids last 30 days.
+_attachment_ids: dict[tuple[str, str, int], str] = {}
+
+
+def _file(path: str) -> tuple[str, bytes, str, int] | None:
+    f = storage.abs_path(path)
+    if not f.is_file():
+        log.warning("photo to send is missing: %s", path)
+        return None
+    return f.name, f.read_bytes(), mimetypes.guess_type(f.name)[0] or "image/jpeg", int(f.stat().st_mtime)
 
 
 def _first_time(mid: str) -> bool:
@@ -86,6 +99,38 @@ async def messenger_send(psid: str, text: str, tag: str = BOT_TAG) -> None:
             })
             if r.status_code >= 400:
                 log.error("messenger send failed %s %s", r.status_code, r.text[:300])
+
+
+async def messenger_send_images(psid: str, paths: list[str], tag: str = BOT_TAG) -> None:
+    """Sends product photos as real image attachments (uploaded once, then reused by attachment id)."""
+    token = get_settings().messenger_page_token
+    if not token or not paths:
+        return
+    async with httpx.AsyncClient(timeout=60) as c:
+        for path in paths:
+            f = _file(path)
+            if not f:
+                continue
+            name, data, mime, mtime = f
+            key = ("messenger", path, mtime)
+            try:
+                if key in _attachment_ids:
+                    r = await c.post(_graph("me/messages"), params={"access_token": token}, json={
+                        "recipient": {"id": psid}, "messaging_type": "RESPONSE",
+                        "message": {"attachment": {"type": "image", "payload": {"attachment_id": _attachment_ids[key]}},
+                                    "metadata": tag}})
+                else:
+                    msg = {"attachment": {"type": "image", "payload": {"is_reusable": True}}, "metadata": tag}
+                    r = await c.post(_graph("me/messages"), params={"access_token": token},
+                                     data={"recipient": json.dumps({"id": psid}), "messaging_type": "RESPONSE",
+                                           "message": json.dumps(msg)},
+                                     files={"filedata": (name, data, mime)})
+                    if r.status_code < 400 and r.json().get("attachment_id"):
+                        _attachment_ids[key] = r.json()["attachment_id"]
+                if r.status_code >= 400:
+                    log.error("messenger photo send failed %s %s", r.status_code, r.text[:300])
+            except httpx.HTTPError as e:
+                log.error("messenger photo send failed: %s", e)
 
 
 async def messenger_typing(psid: str) -> None:
@@ -159,6 +204,7 @@ async def _process_messenger(event: dict) -> None:
     out = await run_in_threadpool(_handle, Incoming("messenger", psid, text, image, name))
     if out.text:
         await messenger_send(psid, out.text)
+    await messenger_send_images(psid, out.images)
 
 
 @router.get("/messenger")
@@ -198,6 +244,38 @@ async def whatsapp_send(to: str, text: str) -> None:
                 log.error("whatsapp send failed %s %s", r.status_code, r.text[:300])
 
 
+async def whatsapp_send_images(to: str, paths: list[str]) -> None:
+    """Uploads each photo to WhatsApp media (cached id) and sends it as an image message."""
+    s = get_settings()
+    if not (s.whatsapp_token and s.whatsapp_phone_number_id) or not paths:
+        return
+    headers = {"Authorization": f"Bearer {s.whatsapp_token}"}
+    async with httpx.AsyncClient(timeout=60) as c:
+        for path in paths:
+            f = _file(path)
+            if not f:
+                continue
+            name, data, mime, mtime = f
+            key = ("whatsapp", path, mtime)
+            try:
+                if key not in _attachment_ids:
+                    r = await c.post(_graph(f"{s.whatsapp_phone_number_id}/media"), headers=headers,
+                                     data={"messaging_product": "whatsapp", "type": mime},
+                                     files={"file": (name, data, mime)})
+                    if r.status_code >= 400:
+                        log.error("whatsapp media upload failed %s %s", r.status_code, r.text[:300])
+                        continue
+                    _attachment_ids[key] = r.json()["id"]
+                r = await c.post(_graph(f"{s.whatsapp_phone_number_id}/messages"), headers=headers,
+                                 json={"messaging_product": "whatsapp", "to": to, "type": "image",
+                                       "image": {"id": _attachment_ids[key]}})
+                if r.status_code >= 400:
+                    _attachment_ids.pop(key, None)  # expired id: upload again next time
+                    log.error("whatsapp photo send failed %s %s", r.status_code, r.text[:300])
+            except (httpx.HTTPError, KeyError, ValueError) as e:
+                log.error("whatsapp photo send failed: %s", e)
+
+
 async def _whatsapp_media(media_id: str) -> bytes | None:
     s = get_settings()
     headers = {"Authorization": f"Bearer {s.whatsapp_token}"}
@@ -225,6 +303,7 @@ async def _process_whatsapp(m: dict, name: str | None) -> None:
     out = await run_in_threadpool(_handle, Incoming("whatsapp", wa_id, text, image, name))
     if out.text:
         await whatsapp_send(wa_id, out.text)
+    await whatsapp_send_images(wa_id, out.images)
 
 
 @router.get("/whatsapp")

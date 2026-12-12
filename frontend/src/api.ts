@@ -50,6 +50,7 @@ export interface Msg {
   role: "customer" | "bot" | "agent" | "system";
   text: string | null;
   image: string | null;
+  images?: string[]; // product photos the bot sent
   meta: Record<string, any>;
   created_at: string;
 }

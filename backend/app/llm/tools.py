@@ -8,10 +8,12 @@ import threading
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..kb import catalog
+from ..kb import catalog, storage
+from ..kb.models import KbProduct
 from ..models import Conversation, Customer, Order
 from ..rag.index import search_text
 
+ATTACH_KEY = "_attach"  # tool results carry file paths to send under this key; never shown to the model
 PHONE_RE = re.compile(r"^01[3-9]\d{8}$")
 BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 
@@ -74,6 +76,19 @@ TOOLS = [
                 "note": {"type": "string", "description": "Optional note from the customer"},
             },
             "required": ["items", "delivery_zone", "customer_name", "phone", "address", "payment_method"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "send_product_photos",
+        "description": "Send real photos of a product to the customer (they arrive as pictures after your text). Use when the customer asks to see a product (chobi, pic, photo, dekhan, ছবি) or when photos would help them choose a colour or size. Pass a variant SKU for that colour/size, or a product code for the product in general.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "sku": {"type": "string", "description": "Variant SKU (e.g. GG-FN04-PIN) or product code (e.g. GG-FN04)"},
+                "max_photos": {"type": "integer", "description": "How many photos, 1-5 (default 3)"},
+            },
+            "required": ["sku"],
             "additionalProperties": False,
         },
     },
@@ -208,6 +223,48 @@ def _quote(db: Session, items: list[dict], zone: str) -> dict:
     }
 
 
+# Best photos first when sending to a customer; screenshots and "other" only as a last resort.
+PHOTO_ORDER = ["front", "side", "in-hand", "worn", "back", "top", "detail", "lifestyle", "box-contents",
+               "packaging", "size-chart", "other", "screenshot"]
+
+
+def _sendable(m) -> bool:
+    if m.kind != "image" or m.status not in ("ready", "needs_attention"):
+        return False
+    ai = (m.checks or {}).get("ai") or {}
+    if ai.get("matches_product") == "no" or ai.get("quality") == "poor":
+        return False
+    return storage.abs_path(m.path).is_file()
+
+
+def _rank(m) -> tuple:
+    lab = m.label or "other"
+    return (PHOTO_ORDER.index(lab) if lab in PHOTO_ORDER else len(PHOTO_ORDER), m.id)
+
+
+def pick_photos(db: Session, ref: str, n: int = 3) -> tuple[KbProduct, dict | None, list]:
+    """Photos for a variant SKU (its own photos first, then shared ones) or a product code
+    (shared photos first, then one per variant)."""
+    found = catalog.find_variant(db, ref)
+    p, v = found if found else (catalog.find_product(db, ref), None)
+    if not p:
+        codes = ", ".join(x.code for x in catalog.products(db))
+        raise ToolError(f"Unknown SKU or product code {ref}. Product codes: {codes}.")
+    n = max(1, min(int(n or 3), 5))
+    imgs = sorted((m for m in catalog.media_for(db, p.id) if _sendable(m)), key=_rank)
+    shared = [m for m in imgs if not m.variant_id]
+    if v:
+        order = [m for m in imgs if m.variant_id == v.get("id")] + shared
+    else:
+        firsts, seen = [], set()
+        for m in imgs:
+            if m.variant_id and m.variant_id not in seen:
+                seen.add(m.variant_id)
+                firsts.append(m)
+        order = shared + firsts + [m for m in imgs if m not in shared and m not in firsts]
+    return p, v, order[:n]
+
+
 def _order_code(db: Session) -> str:
     while True:
         code = "GG" + "".join(random.choices(string.digits, k=6))
@@ -244,6 +301,21 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
         db.add(order)
         db.flush()
         return {"order_code": order.code, "total": order.total, "status": order.status, "payment_terms": q["payment_terms"]}
+
+    if name == "send_product_photos":
+        p, v, photos = pick_photos(db, args["sku"], args.get("max_photos") or 3)
+        if not photos:
+            raise ToolError(f"No photos uploaded yet for {p.data.get('name')}. Tell the customer you will "
+                            "share photos soon, or hand over to a human if they insist.")
+        variants = {x.get("id"): catalog.variant_label(x) for x in p.data.get("variants") or []}
+        return {
+            "sent": len(photos),
+            "product": p.data.get("name"),
+            "variant": catalog.variant_label(v) if v else None,
+            "photos": [{"label": m.label, "variant": variants.get(m.variant_id, "all variants")} for m in photos],
+            "note": "The photos are delivered after your text message. Do not paste links.",
+            ATTACH_KEY: [m.path for m in photos],
+        }
 
     if name == "get_my_orders":
         orders = db.scalars(select(Order).where(Order.customer_id == cust.id).order_by(Order.id.desc()).limit(5)).all()

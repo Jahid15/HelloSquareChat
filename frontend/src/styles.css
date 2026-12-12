@@ -133,6 +133,8 @@ a.stat:hover { border-color: var(--brand); }
 .bubble { max-width: min(560px, 82%); padding: 0.55rem 0.8rem; border-radius: 16px; background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.2rem; overflow-wrap: anywhere; }
 .bubble p { margin: 0; white-space: pre-wrap; }
 .bubble img { max-width: 240px; max-height: 240px; border-radius: 10px; object-fit: cover; }
+.photo-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
+.photo-strip img { width: 120px; height: 120px; max-width: none; object-fit: cover; border-radius: 10px; display: block; }
 .bubble.bot { background: var(--brand-soft); border-color: #c8e6e1; }
 .bubble.agent { background: #e8efff; border-color: #cbd9fb; }
 .bubble.me { background: var(--messenger); color: #fff; border: 0; }

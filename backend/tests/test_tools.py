@@ -101,3 +101,15 @@ def test_handover_sets_human_mode(db):
     c = _conv(db, "angry")
     run_tool("handover_to_human", {"reason": "damaged product"}, db, c)
     assert c.mode == "human" and c.status == "needs_human"
+
+
+def test_send_product_photos(db):
+    from app.llm.tools import ATTACH_KEY
+    from app.kb.storage import abs_path
+    out = run_tool("send_product_photos", {"sku": "GG-FN04", "max_photos": 2}, db, _conv(db))
+    assert out["sent"] == 2 and len(out[ATTACH_KEY]) == 2
+    assert all(abs_path(p).is_file() for p in out[ATTACH_KEY])
+    one = run_tool("send_product_photos", {"sku": "gg-fn04-pin"}, db, _conv(db))
+    assert 1 <= one["sent"] <= 3 and one["variant"]
+    with pytest.raises(ToolError, match="Unknown SKU or product code"):
+        run_tool("send_product_photos", {"sku": "NOPE-1"}, db, _conv(db))

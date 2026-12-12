@@ -14,7 +14,7 @@ from ..models import Conversation, Message
 from ..rag.retriever import Retrieval
 from .claude import client, fallback_kwargs
 from .prompts import system_prompt
-from .tools import ToolError, run_tool, tool_specs
+from .tools import ATTACH_KEY, ToolError, run_tool, tool_specs
 
 log = logging.getLogger(__name__)
 MAX_TOOL_ROUNDS = 6
@@ -27,6 +27,7 @@ class AgentResult:
     usage: dict = field(default_factory=dict)
     ms: int = 0
     handed_over: bool = False
+    images: list[str] = field(default_factory=list)  # product photos to send after the text (paths under DATA_DIR)
 
 
 def _system() -> str:
@@ -130,6 +131,9 @@ def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image 
         for tu in tool_uses:
             try:
                 out = run_tool(tu.name, tu.input, db, conv)
+                for path in out.pop(ATTACH_KEY, []):
+                    if path not in result.images:
+                        result.images.append(path)
                 results.append({"type": "tool_result", "tool_use_id": tu.id, "content": json.dumps(out, ensure_ascii=False)})
                 result.tools_used.append({"name": tu.name, "input": tu.input, "ok": True})
                 if tu.name == "handover_to_human":
