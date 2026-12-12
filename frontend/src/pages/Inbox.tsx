@@ -178,7 +178,7 @@ function Bubble({ m }: { m: Msg }) {
 function TraceModal({ id, onClose }: { id: number; onClose: () => void }) {
   const [t, setT] = useState<TraceData | null>(null);
   const [err, setErr] = useState("");
-  const [rate, setRate] = useState(122);
+  const [rate, setRate] = useState(126);
   useEffect(() => {
     api<TraceData>(`/api/admin/traces/${id}`).then(setT).catch((e) => setErr(e instanceof Error ? e.message : String(e)));
     api<{ usd_bdt: number }>("/api/admin/settings/llm").then((s) => setRate(s.usd_bdt)).catch(() => undefined);

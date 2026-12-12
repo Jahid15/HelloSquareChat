@@ -32,7 +32,7 @@ export default function Usage() {
   const { data: top } = usePoll(() => api<TopConv[]>("/api/admin/usage/conversations"), 20000);
   const [source, setSource] = useState("");
   const { data: calls } = usePoll(() => api<Call[]>(`/api/admin/usage/recent?limit=60${source ? `&source=${source}` : ""}`), 10000, [source]);
-  const rate = s?.usd_bdt ?? 122;
+  const rate = s?.usd_bdt ?? 126;
   const bdt = (n: number) => `≈ ৳${(n * rate).toLocaleString("en-IN", { maximumFractionDigits: n * rate < 10 ? 2 : 0 })}`;
 
   if (!s) return <div className="page"><p className="muted">Loading…</p></div>;

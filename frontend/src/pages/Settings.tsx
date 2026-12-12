@@ -20,7 +20,7 @@ export default function Settings() {
   const [s, setS] = useState<LlmSettings | null>(null);
   const [chat, setChat] = useState<ModelChoice | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
-  const [rate, setRate] = useState(122);
+  const [rate, setRate] = useState(126);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [pings, setPings] = useState<Record<string, Ping | "busy">>({});
@@ -143,7 +143,7 @@ export default function Settings() {
             </div>
           </fieldset>
         ))}
-        <label className="rate-field">1 USD = <input type="number" min={1} step={0.5} value={rate} onChange={(e) => setRate(Number(e.target.value) || 122)} /> ৳ <span className="muted small">used to show costs in taka</span></label>
+        <label className="rate-field">1 USD = <input type="number" min={1} step={0.5} value={rate} onChange={(e) => setRate(Number(e.target.value) || 126)} /> ৳ <span className="muted small">used to show costs in taka</span></label>
         <div className="row-actions">
           <button className="primary">Save providers</button>
           {dirtyProviders && <span className="small muted">Save before testing new providers.</span>}

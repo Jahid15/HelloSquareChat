@@ -51,7 +51,7 @@ def load(db: Session | None = None) -> dict:
     s = get_settings()
     data = get_meta(db, KEY)
     chat = {"provider": "anthropic", "model": s.claude_model, "effort": s.claude_effort, **(data.get("chat") or {})}
-    return {"chat": chat, "providers": data.get("providers") or [], "usd_bdt": data.get("usd_bdt") or 122}
+    return {"chat": chat, "providers": data.get("providers") or [], "usd_bdt": data.get("usd_bdt") or 126}
 
 
 def _mask(key: str | None) -> str:

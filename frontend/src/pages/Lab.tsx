@@ -31,7 +31,7 @@ export default function Lab() {
   const [panel, setPanel] = useState<Panel>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const rate = settings?.usd_bdt ?? 122;
+  const rate = settings?.usd_bdt ?? 126;
 
   useEffect(() => { localStorage.setItem(SESSION_KEY, sid); }, [sid]);
   useEffect(() => {
