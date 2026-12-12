@@ -185,6 +185,7 @@ class _State:
     running: bool = False
     override: dict | None = None
     redone: list[dict] = field(default_factory=list)   # drafts thrown away because the customer kept typing
+    queued: bool = False                                # waiting for a free reply slot
 
 
 # A draft reply that only used these tools can be thrown away and redone when the customer sends
@@ -197,6 +198,24 @@ _lock = threading.Lock()
 _states: dict[int, _State] = {}
 _events: dict[int, threading.Event] = {}
 _results: dict[int, Outgoing] = {}
+# Many customers at once: each conversation has its own timer and batch (they never mix), but only
+# this many replies are written at the same time; the rest wait their turn in arrival order.
+_slots: threading.Semaphore | None = None
+_stats = {"writing": 0, "queued": 0, "peak_writing": 0}
+
+
+def _slot() -> threading.Semaphore:
+    global _slots
+    if _slots is None:
+        _slots = threading.Semaphore(max(1, get_settings().max_parallel_replies))
+    return _slots
+
+
+def load_now() -> dict:
+    """Replies being written / waiting for a slot right now (for the dashboard and load tests)."""
+    with _lock:
+        return {**_stats, "limit": get_settings().max_parallel_replies,
+                "conversations_waiting": sum(1 for st in _states.values() if st.pending)}
 
 
 def superseded(conv_id: int) -> bool:
@@ -228,8 +247,8 @@ def _enqueue(conv_id: int, msg_id: int, override: dict | None) -> threading.Even
         if override:
             st.override = override
         ev = _events[msg_id] = threading.Event()
-        if not st.running:
-            _schedule(conv_id, st)  # while a reply is being made, the next timer starts when it finishes
+        if not st.running and not st.queued:
+            _schedule(conv_id, st)  # while a reply is being made or queued, new messages just join it
         return ev
 
 
@@ -243,8 +262,24 @@ def busy(conv_id: int) -> bool:
 def _run(conv_id: int) -> None:
     with _lock:
         st = _states.get(conv_id)
-        if not st or st.running or not st.pending:
+        if not st or st.running or st.queued or not st.pending:
             return
+        st.queued, st.timer = True, None
+        _stats["queued"] += 1
+    t_q = time.monotonic()
+    _slot().acquire()  # wait for a free reply slot; messages that arrive meanwhile join this batch
+    try:
+        _run_with_slot(conv_id, st, time.monotonic() - t_q)
+    finally:
+        _slot().release()
+
+
+def _run_with_slot(conv_id: int, st: _State, queued_s: float) -> None:
+    with _lock:
+        st.queued = False
+        _stats["queued"] -= 1
+        _stats["writing"] += 1
+        _stats["peak_writing"] = max(_stats["peak_writing"], _stats["writing"])
         batch, st.pending = st.pending, []
         st.running, st.timer = True, None
         override = st.override
@@ -252,9 +287,10 @@ def _run(conv_id: int) -> None:
         redone = list(st.redone)
     out = None
     try:
-        out = answer(conv_id, batch, override, waited, redone)
+        out = answer(conv_id, batch, override, waited, redone, queued_s)
         if out.discarded is not None:  # customer kept typing: answer everything together instead
             with _lock:
+                _stats["writing"] -= 1
                 st.pending = batch + st.pending
                 st.redone.append(out.discarded)
                 st.running = False
@@ -267,6 +303,7 @@ def _run(conv_id: int) -> None:
         if out is not None and out.discarded is not None:
             return
         with _lock:
+            _stats["writing"] -= 1
             st.override, st.redone = None, []
             for mid in batch:
                 if out:
@@ -320,7 +357,7 @@ def recover_unanswered(max_age_minutes: int = 15) -> int:
 # ---------------- answering ----------------
 
 def answer(conv_id: int, msg_ids: list[int], override: dict | None, waited_s: float = 0.0,
-           redone: list[dict] | None = None) -> Outgoing:
+           redone: list[dict] | None = None, queued_s: float = 0.0) -> Outgoing:
     """One reply for one or more customer messages (the newest one is the turn; earlier unanswered
     ones are merged into it). If the customer sends more while the reply is being written and the
     draft changed nothing, the draft is thrown away (Outgoing.discarded) and everything is answered together."""
@@ -351,6 +388,12 @@ def answer(conv_id: int, msg_ids: list[int], override: dict | None, waited_s: fl
                     "so a burst of short messages gets one answer instead of one per message. "
                     "If another message arrives while the reply is being written, that draft is thrown away "
                     "and all messages are answered together (unless the draft already placed or changed something).")
+        if queued_s >= 0.05:
+            tr.add("decision", "Waited for a free reply slot",
+                   f"{queued_s:.1f} s: {s.max_parallel_replies} replies to other customers were being written",
+                   ms=int(queued_s * 1000),
+                   rule=f"At most {s.max_parallel_replies} replies are written at the same time (MAX_PARALLEL_REPLIES); "
+                        "others wait their turn. Messages the customer sent meanwhile are included in this reply.")
         for i, d in enumerate(redone or [], 1):
             tr.add("decision", f"Draft {i} thrown away: customer kept typing",
                    f"a new message arrived while this draft was being written ({d['ms'] / 1000:.1f} s of work, ${d['cost_usd']:.5f}); it was not sent",

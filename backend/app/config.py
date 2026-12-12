@@ -36,8 +36,11 @@ class Settings(BaseSettings):
     history_messages: int = 12
     # Customers often send several short messages in a row. The bot waits this long after the
     # last one and answers them together, but never longer than the max after the first one.
-    reply_quiet_seconds: float = 3.0
-    reply_max_wait_seconds: float = 12.0
+    reply_quiet_seconds: float = 4.0
+    reply_max_wait_seconds: float = 15.0
+    # replies written at the same time across all customers (others queue, first come first served).
+    # Keeps a 1 GB server and the AI rate limit safe when many customers write at once.
+    max_parallel_replies: int = 6
     # "mock" answers without calling Claude: for load tests and offline demos.
     llm_mode: str = "claude"
 

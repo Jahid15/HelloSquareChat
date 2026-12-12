@@ -132,3 +132,49 @@ def test_draft_that_changed_something_is_still_sent(client, monkeypatch):
     out, hist = _late_burst(client, "slow-2")
     assert [m["role"] for m in hist["messages"]] == ["customer", "customer", "bot", "bot"]
     assert out[0]["answers"] != out[1]["answers"]
+
+
+def test_reply_wait_setting_keeps_providers(client, admin):
+    before = client.get("/api/admin/settings/llm", headers=admin).json()
+    r = client.put("/api/admin/settings/reply-wait", headers=admin, json={"quiet": 20})
+    assert r.status_code == 200 and r.json() == {"quiet": 20.0, "max": 60.0}  # max grew with the gap
+    after = client.get("/api/admin/settings/llm", headers=admin).json()
+    assert after["reply_wait"] == {"quiet": 20.0, "max": 60.0}
+    assert after["providers"] == before["providers"] and after["chat"] == before["chat"]
+    assert client.put("/api/admin/settings/reply-wait", headers=admin, json={"quiet": 99}).status_code == 400
+    # back to the test value so other tests stay fast
+    client.put("/api/admin/settings/reply-wait", headers=admin, json={"quiet": 0.4, "max": 3})
+
+
+def test_many_customers_at_once(client, admin, monkeypatch):
+    """12 customers each send 2 quick messages at the same moment. Each gets exactly one reply that
+    answers only their own messages, and never more than MAX_PARALLEL_REPLIES (3 in tests) run at once."""
+    import app.services.chat as chat
+    _slow_mock(monkeypatch)  # each reply takes 1 s
+    chat._stats["peak_writing"] = 0
+    n = 12
+    sent: dict[int, list[int]] = {i: [] for i in range(n)}
+
+    def customer(i):
+        for t in (f"customer {i} hello", f"customer {i} earbuds dam?"):
+            r = client.post("/api/chat", data={"session_id": f"many-{i}", "text": t, "wait": "false"}).json()
+            sent[i].append(r["message_id"])
+            time.sleep(0.1)
+
+    t0 = time.monotonic()
+    ths = [threading.Thread(target=customer, args=(i,)) for i in range(n)]
+    [t.start() for t in ths]; [t.join() for t in ths]
+    for _ in range(200):
+        if client.get("/api/health").json()["replies"]["writing"] == 0 and all(
+                not client.get(f"/api/chat/many-{i}").json()["typing"] for i in range(n)):
+            break
+        time.sleep(0.1)
+    took = time.monotonic() - t0
+
+    for i in range(n):
+        h = client.get(f"/api/chat/many-{i}").json()
+        assert [m["role"] for m in h["messages"]] == ["customer", "customer", "bot"], (i, h["messages"])
+        full = client.get(f"/api/admin/conversations/{h['conversation_id']}", headers=admin).json()["messages"]
+        assert full[-1]["meta"]["answers"] == sent[i]  # its own two messages, nobody else's
+    assert chat._stats["peak_writing"] <= 3
+    assert took < 12  # 12 replies x 1 s in slots of 3 ≈ 4-5 s, not 12 s one by one

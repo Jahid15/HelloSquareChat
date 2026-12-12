@@ -121,6 +121,15 @@ def get_settings_llm(db: Session = Depends(get_db)):
     return runtime.public(db)
 
 
+@router.put("/settings/reply-wait")
+def put_reply_wait(body: dict, db: Session = Depends(get_db)):
+    """{"quiet": seconds between two messages that still count as one, "max": optional cap}"""
+    try:
+        return runtime.set_reply_wait(db, float(body["quiet"]), float(body["max"]) if body.get("max") not in (None, "") else None)
+    except (KeyError, TypeError, ValueError) as e:
+        raise HTTPException(400, str(e) if isinstance(e, ValueError) else "send {\"quiet\": seconds}") from e
+
+
 @router.put("/settings/llm")
 def put_settings_llm(body: dict, db: Session = Depends(get_db)):
     try:

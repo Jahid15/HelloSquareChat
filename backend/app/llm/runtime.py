@@ -111,11 +111,25 @@ def save(db: Session, body: dict) -> None:
 
 
 def _wait(w: dict) -> dict:
-    quiet = float(w.get("quiet", 3.0))
-    mx = float(w.get("max", 12))
+    quiet = float(w.get("quiet", 4.0))
+    mx = float(w.get("max", 15))
     if not (0 <= quiet <= 30 and quiet <= mx <= 60):
         raise ValueError("Reply wait: quiet time 0-30 s, and the maximum must be between the quiet time and 60 s")
     return {"quiet": quiet, "max": mx}
+
+
+def set_reply_wait(db: Session, quiet: float, mx: float | None = None) -> dict:
+    """Changes only the wait between messages. If the new gap is longer than the maximum wait,
+    the maximum grows with it (3x the gap, at most 60 s)."""
+    data = load(db)
+    old_max = float(data["reply_wait"]["max"])
+    if mx is None:
+        mx = old_max if old_max >= quiet else min(60.0, quiet * 3)
+    stored = get_meta(db, KEY) or {}
+    stored["reply_wait"] = _wait({"quiet": quiet, "max": mx})
+    set_meta(db, KEY, stored)
+    db.commit()
+    return stored["reply_wait"]
 
 
 def reply_wait() -> tuple[float, float]:

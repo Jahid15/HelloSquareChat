@@ -30,6 +30,8 @@ export default function Lab() {
   const [inflight, setInflight] = useState(0);
   const [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
+  const [gap, setGap] = useState<number | null>(null);   // seconds between 2 messages that count as one
+  const [gapMsg, setGapMsg] = useState("");
   const lastBot = useRef<number | null>(null); // newest reply id seen; a newer one opens its breakdown
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -39,6 +41,7 @@ export default function Lab() {
   useEffect(() => {
     loadLlm().then((s) => {
       setSettings(s);
+      setGap(s.reply_wait?.quiet ?? 4);
       const saved = localStorage.getItem(MODEL_KEY);
       const opts = modelOptions(s);
       const parsed: ModelChoice | null = saved ? JSON.parse(saved) : null;
@@ -96,6 +99,17 @@ export default function Lab() {
     }
   }
 
+  async function saveGap() {
+    if (gap === null || gap === settings?.reply_wait?.quiet) return;
+    try {
+      const w = await api<{ quiet: number; max: number }>("/api/admin/settings/reply-wait", { method: "PUT", body: JSON.stringify({ quiet: gap }) });
+      setSettings((s) => s && { ...s, reply_wait: w });
+      setGapMsg(`Saved: messages within ${w.quiet} s get one reply (for all customers)`);
+    } catch (e) {
+      setGapMsg(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   function newChat() {
     setSid(newSession());
     setPanel(null);
@@ -126,6 +140,16 @@ export default function Lab() {
           {settings && choice && choiceKey(choice) !== choiceKey(settings.chat) && (
             <span className="small muted">Customers get {settings.chat.model} (change in Settings)</span>
           )}
+          {gap !== null && (
+            <label className="gap-field small" title="If the customer sends the next message within this many seconds, all of them get one reply">
+              Messages within
+              <input type="number" min={0} max={30} step={0.5} value={gap} aria-label="Seconds between messages"
+                onChange={(e) => { setGap(Number(e.target.value)); setGapMsg(""); }} onBlur={saveGap}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveGap(); } }} />
+              s = one reply
+            </label>
+          )}
+          {gapMsg && <span className="small muted">{gapMsg}</span>}
         </div>
         {hist?.mode === "human" && <div className="banner warn">This test chat is in human mode (handed over), so the AI stays silent. Start a new chat.</div>}
 

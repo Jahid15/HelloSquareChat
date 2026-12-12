@@ -636,3 +636,5 @@ kbd { font: 0.7rem ui-monospace, Consolas, monospace; opacity: 0.75; border: 1px
 .wait-fields input { width: 5rem; }
 /* Lab: a reply that answered a burst of messages */
 .batch-note { display: block; margin-top: 0.35rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--brand-soft); color: var(--brand-dark); width: fit-content; }
+.gap-field { display: inline-flex; flex-direction: row; align-items: center; gap: 0.35rem; color: var(--muted); font-weight: 400; }
+.gap-field input { width: 4.2rem; padding: 0.3rem 0.4rem; }
