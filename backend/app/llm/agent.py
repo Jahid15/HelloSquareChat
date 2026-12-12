@@ -222,9 +222,12 @@ def _anthropic(db, conv, history, text, images, context, cfg: ChatConfig, tr: Tr
             result.handed_over = True
             tr.add("decision", "AI declined", "Safety refusal → conversation handed to a human")
             return result
+        said = "\n".join(b.text for b in resp.content if b.type == "text").strip()
         if resp.stop_reason != "tool_use" or not tool_uses:
-            result.text = "\n".join(b.text for b in resp.content if b.type == "text").strip()
+            result.text = said or result.text  # empty last turn: keep what it wrote next to its tool call
             return result
+        if said:
+            result.text = said
         messages.append({"role": "assistant", "content": resp.content})
         outs = _run_tools([(b.id, b.name, b.input) for b in tool_uses], db, conv, result, tr)
         messages.append({"role": "user", "content": [
@@ -243,7 +246,15 @@ def _openai_tools(tools: list[dict]) -> list[dict]:
 
 def _openai(db, conv, history, text, images, context, cfg: ChatConfig, tr: Trace) -> AgentResult:
     system = system_prompt()
-    tools = tool_specs()
+    tools = tool_specs() if cfg.tools else []
+    if images and not cfg.vision:
+        tr.add("decision", "Photo not sent to this model", f"{cfg.model} cannot read images, so it gets only the text "
+               "and what the photo search found")
+        text = f"[customer sent {len(images)} photo{'s' if len(images) > 1 else ''}; see the shop context for what it matched]\n{text}"
+        images = []
+    if not cfg.tools:
+        tr.add("decision", "No tools for this model", f"{cfg.model} does not support tool calls on OpenRouter: "
+               "it can answer from the context but cannot send photos or place orders")
     user: list[dict] = [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_jpeg(i)}"}}
                         for i in images[:4]] + [{"type": "text", "text": text}]
     messages: list[dict] = ([{"role": "system", "content": system}] + history
@@ -252,12 +263,14 @@ def _openai(db, conv, history, text, images, context, cfg: ChatConfig, tr: Trace
     _prompt_step(tr, cfg, system, history, text, len(images[:4]), context,
                  "as a system message just before the customer's turn", tools, {**params, "base_url": cfg.base_url})
     headers = {"Authorization": f"Bearer {cfg.api_key}"} if cfg.api_key else {}
+    if cfg.provider == "openrouter":  # app attribution shown in the OpenRouter dashboard
+        headers.update({"HTTP-Referer": "https://github.com/gadget-ghor-bd", "X-Title": "Gadget Ghor AI Support"})
     result = AgentResult(text="")
     with httpx.Client(timeout=120) as http:
         for n in range(1, MAX_TOOL_ROUNDS + 1):
             t = time.perf_counter()
             r = http.post(f"{cfg.base_url}/chat/completions", headers=headers,
-                          json={**params, "messages": messages, "tools": _openai_tools(tools)})
+                          json={**params, "messages": messages, **({"tools": _openai_tools(tools)} if tools else {})})
             ms = int((time.perf_counter() - t) * 1000)
             if r.status_code >= 400:
                 raise RuntimeError(f"{cfg.name} returned {r.status_code}: {r.text[:300]}")
@@ -268,6 +281,8 @@ def _openai(db, conv, history, text, images, context, cfg: ChatConfig, tr: Trace
             out = u.get("completion_tokens") or 0
             p_cached = cfg.price_cached if cfg.price_cached is not None else cfg.price_in
             usd = ((prompt - cached) * cfg.price_in + cached * p_cached + out * cfg.price_out) / 1e6
+            if isinstance(u.get("cost"), (int, float)):  # OpenRouter reports what it actually charged
+                usd = float(u["cost"])
             call = {"model": f"{cfg.provider}/{d.get('model') or cfg.model}", "input": prompt - cached, "output": out,
                     "cache_read": cached, "cache_write": 0, "web_searches": 0, "ms": ms, "cost_usd": round(usd, 6)}
             result.calls.append(call)
@@ -280,11 +295,20 @@ def _openai(db, conv, history, text, images, context, cfg: ChatConfig, tr: Trace
                    ms=ms, model=call["model"], stop_reason=choice.get("finish_reason"), usage=call,
                    output=([{"type": "text", "text": m["content"]}] if m.get("content") else [])
                    + [{"type": "tool_use", "name": c["function"]["name"], "input": c["function"].get("arguments")} for c in calls],
-                   **({"price_note": "No prices set for this provider in Settings, so cost shows $0"}
+                   **({"price_note": "Cost as charged by OpenRouter"} if isinstance(u.get("cost"), (int, float))
+                      else {"price_note": "No prices set for this provider in Settings, so cost shows $0"}
                       if not (cfg.price_in or cfg.price_out) else {}))
+            said = (m.get("content") or "").strip()
             if not calls:
-                result.text = (m.get("content") or "").strip()
+                # Many models (Gemini, GPT) write the reply together with the tool call and then end with an
+                # empty message: keep the text they already wrote.
+                result.text = said or result.text
+                if not said and result.text:
+                    tr.add("decision", "Reply text came with the tool call",
+                           "The model wrote its answer next to the tool request and ended with an empty message; that text is sent")
                 return result
+            if said:
+                result.text = said
             messages.append({"role": "assistant", "content": m.get("content"), "tool_calls": calls})
             parsed = []
             for c in calls:

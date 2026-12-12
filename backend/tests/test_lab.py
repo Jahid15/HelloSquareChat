@@ -40,12 +40,12 @@ def test_compare_is_dry_run(client, admin):
 
 def test_llm_settings_keys_are_masked(client, admin):
     body = {"chat": {"provider": "anthropic", "model": "claude-haiku-5-5", "effort": "low"},
-            "providers": [{"name": "OpenRouter", "base_url": "https://openrouter.ai/api/v1/", "api_key": "sk-or-1234567890abcdef",
+            "providers": [{"name": "Groq", "base_url": "https://api.groq.com/openai/v1/", "api_key": "gsk-1234567890abcdef",
                            "models": ["some/model"], "price_in": 1, "price_out": 2}]}
     r = client.put("/api/admin/settings/llm", json=body, headers=admin)
     assert r.status_code == 200
     p = r.json()["providers"][0]
-    assert p["id"] == "openrouter" and p["has_key"] and "api_key" not in p and p["base_url"] == "https://openrouter.ai/api/v1"
+    assert p["id"] == "groq" and p["has_key"] and "api_key" not in p and p["base_url"] == "https://api.groq.com/openai/v1"
     body["providers"][0]["api_key"] = ""  # empty = keep the saved key
     assert client.put("/api/admin/settings/llm", json=body, headers=admin).json()["providers"][0]["has_key"]
     bad = {**body, "chat": {"provider": "nope", "model": "x"}}

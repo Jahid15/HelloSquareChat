@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from ..db import SessionLocal, get_db
-from ..llm import costs, runtime
+from ..llm import costs, openrouter, runtime
 from ..llm.claude import client
 from ..models import Customer, Message, PromptText, ReplyTrace
 from ..services.chat import Incoming, busy, handle_incoming, replay
@@ -119,6 +119,38 @@ async def compare(body: CompareIn, db: Session = Depends(get_db)):
 @router.get("/settings/llm")
 def get_settings_llm(db: Session = Depends(get_db)):
     return runtime.public(db)
+
+
+@router.get("/settings/openrouter/models")
+def openrouter_models(q: str = "", limit: int = 60, tools_only: bool = False, refresh: bool = False):
+    """Search OpenRouter's model list (prices in USD per 1M tokens, newest first)."""
+    if refresh:
+        openrouter.catalog(refresh=True)
+    models = openrouter.catalog()
+    return {"models": openrouter.search(q, min(max(limit, 1), 200), tools_only), "total": len(models),
+            "has_key": openrouter.has_key()}
+
+
+@router.put("/settings/openrouter")
+def put_openrouter(body: dict, db: Session = Depends(get_db)):
+    """{"models": [ids]}: the OpenRouter models shown in the model pickers."""
+    return {"models": runtime.set_openrouter_models(db, body.get("models") or [])}
+
+
+@router.get("/settings/openrouter/key")
+def openrouter_key():
+    """Checks the key and shows its spend / credit left (OpenRouter's /key endpoint)."""
+    if not openrouter.has_key():
+        return {"ok": False, "error": "No key: add OPENROUTER_API_KEY=... to backend/.env and restart the backend"}
+    try:
+        r = httpx.get(f"{openrouter.BASE_URL}/key", headers={"Authorization": f"Bearer {openrouter.api_key()}"}, timeout=20)
+        if r.status_code >= 400:
+            return {"ok": False, "error": f"{r.status_code}: {r.text[:200]}"}
+        d = r.json().get("data") or {}
+        return {"ok": True, "usage_usd": d.get("usage"), "limit_usd": d.get("limit"),
+                "remaining_usd": d.get("limit_remaining"), "free_tier": d.get("is_free_tier")}
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
 @router.put("/settings/reply-wait")

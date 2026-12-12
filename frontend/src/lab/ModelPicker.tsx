@@ -18,7 +18,7 @@ export default function ModelPicker({ settings, value, onChange, compact }: {
           {groups.map((g) => (
             <optgroup key={g} label={g}>
               {opts.filter((o) => o.group === g).map((o) => (
-                <option key={choiceKey(o)} value={choiceKey(o)}>{o.model} · {o.price}</option>
+                <option key={choiceKey(o)} value={choiceKey(o)}>{o.model} · {o.price}{o.note ? ` · ${o.note}` : ""}</option>
               ))}
             </optgroup>
           ))}

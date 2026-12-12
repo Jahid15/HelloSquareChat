@@ -214,7 +214,23 @@ left empty on purpose so the checklist and advisor have something to show.
 
 ## Test lab: reply breakdown and model comparison
 
-`/chat` is the customer's view. **Dashboard → Test lab** is the admin view of the same bot:
+`/chat` is the customer's view. **Dashboard → Test lab** is the admin view of the same bot.
+
+**Choose the AI first.** The lab opens with "Which AI should answer?": Claude models, OpenRouter models
+and any other provider. Pick one for a normal test, or **up to 4 to compare them side by side**: you type
+once as the customer, the message goes to every AI at the same time, and each AI answers in its own
+column (its own chat and memory) with reply time, cost in USD and Taka, tokens, and a Breakdown per reply.
+This shows real differences quickly, e.g. which model actually calls the photo tool, keeps the customer's
+language, or asks for the order details. "Change AI" goes back to the choice; "New chat" restarts with the same AIs.
+
+**OpenRouter** (one key, hundreds of models: GPT, Gemini, DeepSeek, Qwen, Llama…) is built in:
+put `OPENROUTER_API_KEY=sk-or-…` in `backend/.env` and restart. Settings → OpenRouter checks the key and
+credit, lists the models shown in the pickers, and searches OpenRouter's full model list (prices and
+abilities come from OpenRouter, newest first). Each reply's cost is what OpenRouter actually charged.
+Models that cannot use tools get no tools (they cannot send photos or place orders), and models that cannot
+read images get the photo-search result instead of the photo; the breakdown says so.
+
+In one-AI mode:
 
 - **Model per message.** Pick provider, model and effort before each message.
 - **Breakdown of every reply** (also in Inbox → details → Full breakdown), with time, tokens and cost

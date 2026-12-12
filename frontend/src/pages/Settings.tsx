@@ -1,14 +1,71 @@
 // Settings: which AI answers customers, extra AI providers, and the dollar-to-taka rate.
 import { FormEvent, useEffect, useState } from "react";
-import { api } from "../api";
-import { LlmSettings, loadLlm, ModelChoice, Provider } from "../lab/llm";
+import { api, put } from "../api";
+import { LlmSettings, loadLlm, ModelChoice, priceText, Provider } from "../lab/llm";
 import ModelPicker from "../lab/ModelPicker";
+import OrSearch, { OrTags } from "../lab/OrSearch";
+
+interface KeyInfo { ok: boolean; error?: string; usage_usd?: number; limit_usd?: number | null; remaining_usd?: number | null }
+
+/** OpenRouter: key from backend/.env, the models shown in pickers, search to add more. */
+function OpenRouterCard({ s, onChanged, ping, pings }: {
+  s: LlmSettings; onChanged: () => void; ping: (provider: string, model: string) => void;
+  pings: Record<string, Ping | "busy">;
+}) {
+  const or = s.openrouter;
+  const [key, setKey] = useState<KeyInfo | "busy" | null>(null);
+  const [err, setErr] = useState("");
+  async function setModels(ids: string[]) {
+    setErr("");
+    try { await put("/api/admin/settings/openrouter", { models: ids }); onChanged(); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+  }
+  async function checkKey() {
+    setKey("busy");
+    try { setKey(await api<KeyInfo>("/api/admin/settings/openrouter/key")); }
+    catch (e) { setKey({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
+  }
+  const ids = or.models.map((m) => m.id);
+  return (
+    <section className="card">
+      <h2>OpenRouter</h2>
+      <p className="small muted">One key for hundreds of models (GPT, Gemini, DeepSeek, Qwen, Llama, Claude…). Prices and abilities come from OpenRouter; each reply's cost is what OpenRouter charged.</p>
+      <div className="row-actions">
+        {or.has_key
+          ? <span className="small ok">Key set in backend/.env ({or.key_hint})</span>
+          : <span className="small error">No key. Add <code>OPENROUTER_API_KEY=sk-or-…</code> to <code>backend/.env</code> and restart the backend.</span>}
+        {or.has_key && <button type="button" className="ghost small" onClick={checkKey} disabled={key === "busy"}>{key === "busy" ? "Checking…" : "Check key and credit"}</button>}
+        {key && key !== "busy" && (key.ok
+          ? <span className="small ok">Key works · used ${(key.usage_usd ?? 0).toFixed(4)}{key.remaining_usd != null ? ` · $${key.remaining_usd.toFixed(2)} left of $${key.limit_usd}` : " · no spending limit on this key"}</span>
+          : <span className="small error">{key.error}</span>)}
+      </div>
+      <h3 className="small">Models in the pickers ({or.models.length})</h3>
+      {or.models.length === 0 && <p className="small muted">None yet: search below and add the ones you want to use or compare.</p>}
+      <ul className="pick-list">
+        {or.models.map((m) => (
+          <li key={m.id}>
+            <span><strong>{m.name}</strong> <code className="small">{m.id}</code> <span className="small muted">{priceText(m)}</span> <OrTags m={m} /></span>
+            <span className="row-actions">
+              {or.has_key && <button type="button" className="ghost small" onClick={() => ping("openrouter", m.id)}>Test</button>}
+              <PingResult r={pings[`openrouter::${m.id}`]} />
+              <button type="button" className="ghost small danger" onClick={() => setModels(ids.filter((x) => x !== m.id))}>Remove</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <details className="or-add">
+        <summary>Add a model</summary>
+        <OrSearch picked={ids} onPick={(m) => setModels([...ids, m.id])} />
+      </details>
+      {err && <p className="error small">{err}</p>}
+    </section>
+  );
+}
 
 // Base URLs of popular OpenAI-compatible APIs. Model names and prices change often: copy them from the provider.
 const PRESETS: { name: string; base_url: string; hint: string }[] = [
   { name: "OpenAI", base_url: "https://api.openai.com/v1", hint: "platform.openai.com → API keys" },
   { name: "Google Gemini", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", hint: "aistudio.google.com → Get API key" },
-  { name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", hint: "openrouter.ai → Keys (one key, many models)" },
   { name: "Groq", base_url: "https://api.groq.com/openai/v1", hint: "console.groq.com → API keys" },
   { name: "DeepSeek", base_url: "https://api.deepseek.com/v1", hint: "platform.deepseek.com → API keys" },
   { name: "Ollama (this PC)", base_url: "http://localhost:11434/v1", hint: "Free, runs locally. No key needed" },
@@ -121,6 +178,8 @@ export default function Settings() {
         </div>
         <p className="small muted">Prices in USD per 1 million tokens (list prices). Your key may not have access to every model.</p>
       </section>
+
+      <OpenRouterCard s={s} onChanged={() => loadLlm().then(apply)} ping={ping} pings={pings} />
 
       <form className="card" onSubmit={save}>
         <h2>Other AI providers</h2>

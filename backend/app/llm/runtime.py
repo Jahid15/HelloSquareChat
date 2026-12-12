@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import SessionLocal
 from ..kb.catalog import get_meta, set_meta
-from . import costs
+from . import costs, openrouter
 
 KEY = "llm_settings"
 EFFORTS = ["low", "medium", "high"]
@@ -30,6 +30,8 @@ class ChatConfig:
     price_in: float = 0.0         # USD per 1M tokens (OpenAI-compatible providers)
     price_out: float = 0.0
     price_cached: float | None = None
+    vision: bool = True           # can read customer photos
+    tools: bool = True            # can call tools (order, photos...); OpenRouter tells us per model
 
     @property
     def label(self) -> str:
@@ -53,7 +55,7 @@ def load(db: Session | None = None) -> dict:
     chat = {"provider": "anthropic", "model": s.claude_model, "effort": s.claude_effort, **(data.get("chat") or {})}
     wait = {"quiet": s.reply_quiet_seconds, "max": s.reply_max_wait_seconds, **(data.get("reply_wait") or {})}
     return {"chat": chat, "providers": data.get("providers") or [], "usd_bdt": data.get("usd_bdt") or 126,
-            "reply_wait": wait}
+            "reply_wait": wait, "openrouter": {"models": (data.get("openrouter") or {}).get("models") or []}}
 
 
 def _mask(key: str | None) -> str:
@@ -72,6 +74,10 @@ def public(db: Session) -> dict:
         "providers": [{**{k: v for k, v in p.items() if k != "api_key"}, "has_key": bool(p.get("api_key")),
                        "key_hint": _mask(p.get("api_key"))} for p in data["providers"]],
         "efforts": EFFORTS,
+        "openrouter": {"has_key": openrouter.has_key(), "key_hint": _mask(openrouter.api_key()),
+                       "models": [openrouter.get(m) or {"id": m, "name": m, "price_in": 0, "price_out": 0,
+                                                        "price_cached": None, "vision": False, "tools": True, "context": 0}
+                                  for m in data["openrouter"]["models"]]},
     }
 
 
@@ -85,7 +91,7 @@ def save(db: Session, body: dict) -> None:
     providers = []
     for p in body.get("providers") or []:
         pid = p.get("id") or _pid(p.get("name", ""))
-        if pid == "anthropic" or any(x["id"] == pid for x in providers):
+        if pid in ("anthropic", openrouter.PROVIDER_ID) or any(x["id"] == pid for x in providers):
             raise ValueError(f"Provider id '{pid}' is used twice")
         base = (p.get("base_url") or "").strip().rstrip("/")
         if not base.startswith(("http://", "https://")):
@@ -104,7 +110,8 @@ def save(db: Session, body: dict) -> None:
     data = {"chat": {"provider": chat.get("provider", "anthropic"), "model": chat.get("model"),
                      "effort": chat.get("effort") if chat.get("effort") in EFFORTS else "low"},
             "providers": providers, "usd_bdt": float(body.get("usd_bdt") or old["usd_bdt"]),
-            "reply_wait": _wait(body.get("reply_wait") or old["reply_wait"])}
+            "reply_wait": _wait(body.get("reply_wait") or old["reply_wait"]),
+            "openrouter": {"models": [m for m in (body.get("openrouter") or old["openrouter"]).get("models", []) if m][:30]}}
     resolve(None, data)  # raises if the customer chat setting points at nothing
     set_meta(db, KEY, data)
     db.commit()
@@ -132,6 +139,15 @@ def set_reply_wait(db: Session, quiet: float, mx: float | None = None) -> dict:
     return stored["reply_wait"]
 
 
+def set_openrouter_models(db: Session, models: list[str]) -> list[str]:
+    """The OpenRouter models listed in the model pickers (any other one can still be searched)."""
+    stored = get_meta(db, KEY) or {}
+    stored["openrouter"] = {"models": list(dict.fromkeys(m.strip() for m in models if m and m.strip()))[:30]}
+    set_meta(db, KEY, stored)
+    db.commit()
+    return stored["openrouter"]["models"]
+
+
 def reply_wait() -> tuple[float, float]:
     w = load()["reply_wait"]
     return float(w["quiet"]), float(w["max"])
@@ -143,6 +159,19 @@ def resolve(override: dict | None = None, data: dict | None = None) -> ChatConfi
     want = {**data["chat"], **{k: v for k, v in (override or {}).items() if v}}
     effort = want.get("effort") if want.get("effort") in EFFORTS else "low"
     pid = want.get("provider") or "anthropic"
+    if pid == openrouter.PROVIDER_ID:
+        if not openrouter.has_key():
+            raise ValueError("OpenRouter: put your key in backend/.env as OPENROUTER_API_KEY=... and restart the backend")
+        model = want.get("model") or (data["openrouter"]["models"] or [""])[0]
+        if not model:
+            raise ValueError("OpenRouter: choose a model")
+        m = openrouter.get(model)
+        if m is None and openrouter.catalog():
+            raise ValueError(f"OpenRouter has no model '{model}'")
+        m = m or {}
+        return ChatConfig(pid, "openai", model, effort, "OpenRouter", openrouter.BASE_URL, openrouter.api_key(),
+                          m.get("price_in") or 0, m.get("price_out") or 0, m.get("price_cached"),
+                          vision=m.get("vision", True), tools=m.get("tools", True))
     if pid == "anthropic":
         model = want.get("model") or get_settings().claude_model
         if not model.startswith("claude-"):
