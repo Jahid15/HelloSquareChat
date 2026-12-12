@@ -1,0 +1,27 @@
+# secrets
+.env
+!.env.example
+*.pem
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# generated data and models (rebuilt by scripts / Docker)
+backend/models/
+data/index/
+data/uploads/
+data/shop/frames/
+
+# local databases and logs
+*.db
+*.db-shm
+*.db-wal
+*.log

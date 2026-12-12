@@ -1,0 +1,85 @@
+{
+  "text": {
+    "by_language": {
+      "banglish": {
+        "n": 12,
+        "hit@1": 0.583,
+        "hit@4": 0.917,
+        "mrr": 0.708,
+        "context_recall": 0.917
+      },
+      "all": {
+        "n": 30,
+        "hit@1": 0.633,
+        "hit@4": 0.9,
+        "mrr": 0.75,
+        "context_recall": 0.9
+      },
+      "bangla": {
+        "n": 9,
+        "hit@1": 0.444,
+        "hit@4": 0.778,
+        "mrr": 0.611,
+        "context_recall": 0.778
+      },
+      "english": {
+        "n": 9,
+        "hit@1": 0.889,
+        "hit@4": 1.0,
+        "mrr": 0.944,
+        "context_recall": 1.0
+      }
+    },
+    "misses": [
+      {
+        "q": "delivery charge koto dhakar baire?",
+        "expected": [
+          "policy-0"
+        ],
+        "got": [
+          "faq-15",
+          "policy-1",
+          "faq-6",
+          "faq-1"
+        ]
+      },
+      {
+        "q": "ক্যাশ অন ডেলিভারি আছে?",
+        "expected": [
+          "policy-1"
+        ],
+        "got": [
+          "faq-5",
+          "faq-0",
+          "faq-16",
+          "faq-9"
+        ]
+      },
+      {
+        "q": "অর্ডার করব কিভাবে?",
+        "expected": [
+          "faq-2",
+          "policy-4"
+        ],
+        "got": [
+          "faq-5",
+          "faq-18",
+          "faq-15",
+          "policy-6"
+        ]
+      }
+    ],
+    "median_ms": 13.5,
+    "k": 4
+  },
+  "image": {
+    "n": 20,
+    "top1_accuracy": 1.0,
+    "top3_accuracy": 1.0,
+    "mean_score_correct": 0.932,
+    "mean_score_wrong": null,
+    "suggested_threshold": 0.9,
+    "median_ms": 56.9,
+    "errors": []
+  }
+}

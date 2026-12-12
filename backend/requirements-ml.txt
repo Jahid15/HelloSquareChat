@@ -1,0 +1,9 @@
+# Full models for the local PC / Kaggle: indexing with PyTorch, video frames, ONNX export.
+# Install PyTorch first (CPU):
+#   pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+-r requirements.txt
+open_clip_torch==4.3.0
+sentence-transformers==6.3.0
+opencv-python-headless==5.1.0.95
+onnx==1.23.2
+onnxscript==0.7.2

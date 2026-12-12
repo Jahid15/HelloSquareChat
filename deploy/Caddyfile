@@ -1,0 +1,5 @@
+# Automatic HTTPS (Let's Encrypt) for the domain; Meta webhooks require HTTPS.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy frontend:80
+}

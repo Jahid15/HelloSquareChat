@@ -1,0 +1,128 @@
+{
+  "shop": {
+    "name": "Gadget Ghor BD",
+    "name_bn": "গ্যাজেট ঘর",
+    "tagline": "Original gadgets, cash on delivery all over Bangladesh",
+    "phone": "01700-000000",
+    "facebook_page": "fb.com/gadgetghorbd (demo)",
+    "address": "Shop 42, Level 3, Eastern Plaza, Hatirpool, Dhaka (demo address)",
+    "business_hours": "Every day 10:00 AM - 10:00 PM (Friday 3:00 PM - 10:00 PM)",
+    "note": "Imaginary demo shop created for an academic project. All products, prices and contacts are fictional."
+  },
+  "products": [
+    {
+      "sku": "GG-EB01",
+      "name": "AirBeat Pro TWS Earbuds",
+      "name_bn": "এয়ারবিট প্রো ওয়্যারলেস ইয়ারবাড",
+      "category": "Audio",
+      "price": 1450,
+      "regular_price": 1850,
+      "stock": 40,
+      "colors": ["Black", "White"],
+      "aliases": ["earbuds", "earphone", "airpods", "airbud", "tws", "ইয়ারবাড", "ইয়ারফোন", "এয়ারপড", "হেডফোন"],
+      "warranty": "6 months service warranty",
+      "specs": {
+        "Bluetooth": "5.3",
+        "Battery": "5 hours per charge, 30 hours with charging case",
+        "Charging": "Type-C, full charge in 1.5 hours",
+        "Noise reduction": "ENC (environmental noise cancellation) for calls",
+        "Water resistance": "IPX4 (sweat and light rain)",
+        "Latency": "Low-latency game mode (60 ms)",
+        "In the box": "2 earbuds, charging case, Type-C cable, extra ear tips"
+      },
+      "description": "Lightweight true wireless earbuds with clear calls, deep bass and touch control. Pairs automatically when you open the case. Works with Android and iPhone.",
+      "visual_description": "Small white or black glossy oval charging case with two stem-style earbuds inside, LED dot on the front."
+    },
+    {
+      "sku": "GG-SW02",
+      "name": "FitPulse S8 Smart Watch",
+      "name_bn": "ফিটপালস এস৮ স্মার্ট ওয়াচ",
+      "category": "Wearable",
+      "price": 2350,
+      "regular_price": 2900,
+      "stock": 25,
+      "colors": ["Black", "Pink", "Silver"],
+      "aliases": ["smart watch", "smartwatch", "watch", "ghori", "ghori watch", "স্মার্ট ওয়াচ", "ঘড়ি", "স্মার্টওয়াচ"],
+      "warranty": "6 months service warranty",
+      "specs": {
+        "Display": "1.85 inch HD touch screen, always-on option",
+        "Calling": "Bluetooth calling with built-in mic and speaker",
+        "Health": "Heart rate, SpO2, sleep tracking, step counter",
+        "Battery": "5-7 days normal use, magnetic charger",
+        "Water resistance": "IP67 (hand wash, rain; not for swimming)",
+        "App": "Free 'FitPro' app for Android and iOS",
+        "Languages": "Supports Bangla notifications"
+      },
+      "description": "Square-dial smart watch with Bluetooth calling, 100+ sports modes, health tracking and message notifications in Bangla.",
+      "visual_description": "Square black rectangular watch face with rounded corners, silicone strap, colorful watch face on screen, side crown button."
+    },
+    {
+      "sku": "GG-PB03",
+      "name": "PowerMax 20000mAh Power Bank",
+      "name_bn": "পাওয়ারম্যাক্স ২০০০০ এমএএইচ পাওয়ার ব্যাংক",
+      "category": "Charging",
+      "price": 1650,
+      "regular_price": 1990,
+      "stock": 60,
+      "colors": ["Black", "White"],
+      "aliases": ["power bank", "powerbank", "charger", "battery", "পাওয়ার ব্যাংক", "পাওয়ারব্যাংক", "চার্জার"],
+      "warranty": "1 year replacement warranty for battery fault",
+      "specs": {
+        "Capacity": "20000 mAh real capacity (Li-polymer)",
+        "Fast charge": "22.5W output, PD 20W for iPhone",
+        "Ports": "2 x USB-A output, 1 x Type-C input/output, 1 x Micro-USB input",
+        "Display": "Digital LED battery percentage",
+        "Charges": "Phone 4-5 times",
+        "Weight": "380 g",
+        "Safety": "Over-charge, short-circuit and heat protection"
+      },
+      "description": "High capacity fast-charging power bank with digital display. Perfect for load-shedding, travel and long office days.",
+      "visual_description": "Thick black rectangular brick with matte finish, small digital percentage display on the front, ports on the top edge."
+    },
+    {
+      "sku": "GG-FN04",
+      "name": "BreezeMini Rechargeable Fan",
+      "name_bn": "ব্রিজমিনি রিচার্জেবল ফ্যান",
+      "category": "Home",
+      "price": 990,
+      "regular_price": 1290,
+      "stock": 80,
+      "colors": ["Mint Green", "Pink", "White"],
+      "aliases": ["fan", "mini fan", "table fan", "charger fan", "rechargeable fan", "ফ্যান", "চার্জার ফ্যান", "মিনি ফ্যান", "টেবিল ফ্যান"],
+      "warranty": "3 months service warranty",
+      "specs": {
+        "Battery": "4000 mAh, 8-12 hours depending on speed",
+        "Speeds": "3 speed levels plus night light",
+        "Charging": "Type-C, 4 hours full charge",
+        "Design": "Foldable stand, 180 degree tilt, can hang or sit on table",
+        "Noise": "Quiet brushless motor",
+        "Size": "Height 22 cm when open"
+      },
+      "description": "Portable rechargeable desk fan that keeps running during load-shedding. Foldable, quiet and comes with a small LED night light.",
+      "visual_description": "Round pastel mint-green fan with white blades behind a round grille, foldable stand base, small and portable."
+    },
+    {
+      "sku": "GG-SP05",
+      "name": "BoomBox X3 Bluetooth Speaker",
+      "name_bn": "বুমবক্স এক্স৩ ব্লুটুথ স্পিকার",
+      "category": "Audio",
+      "price": 1890,
+      "regular_price": 2400,
+      "stock": 30,
+      "colors": ["Black", "Blue", "Red"],
+      "aliases": ["speaker", "bluetooth speaker", "sound box", "boombox", "স্পিকার", "ব্লুটুথ স্পিকার", "সাউন্ড বক্স"],
+      "warranty": "6 months service warranty",
+      "specs": {
+        "Output": "10W stereo with deep bass",
+        "Bluetooth": "5.0, range 10 m",
+        "Battery": "8 hours playback at 70% volume",
+        "Extras": "FM radio, TF card, USB pen drive, AUX in",
+        "Lights": "RGB party lights (can turn off)",
+        "Water resistance": "IPX5 splash proof",
+        "Handle": "Carry strap included"
+      },
+      "description": "Loud portable Bluetooth speaker with RGB lights, FM radio and memory card support. Great for picnics, rooms and small parties.",
+      "visual_description": "Cylindrical fabric-covered speaker with rubber end caps, colorful RGB light ring on the sides and a carry strap."
+    }
+  ]
+}
