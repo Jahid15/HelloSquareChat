@@ -21,7 +21,7 @@ export default function Settings() {
   const [chat, setChat] = useState<ModelChoice | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [rate, setRate] = useState(126);
-  const [wait, setWait] = useState({ quiet: 2.5, max: 10 });
+  const [wait, setWait] = useState({ quiet: 3, max: 12 });
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [pings, setPings] = useState<Record<string, Ping | "busy">>({});
@@ -97,7 +97,7 @@ export default function Settings() {
             <input type="number" min={0} max={60} step={1} value={wait.max}
               onChange={(e) => setWait((w) => ({ ...w, max: Number(e.target.value) }))} /> seconds after the first message</label>
         </div>
-        <p className="small muted">0 = answer every message on its own right away. Typical: 2-3 s pause, 10 s at most.</p>
+        <p className="small muted">0 = answer every message on its own right away. Typical: 3 s pause, 12 s at most. If the customer sends more while the reply is still being written, that draft is thrown away and everything is answered together.</p>
         <div className="row-actions"><button className="primary small">Save</button></div>
       </form>
 

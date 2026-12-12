@@ -111,8 +111,8 @@ def save(db: Session, body: dict) -> None:
 
 
 def _wait(w: dict) -> dict:
-    quiet = float(w.get("quiet", 2.5))
-    mx = float(w.get("max", 10))
+    quiet = float(w.get("quiet", 3.0))
+    mx = float(w.get("max", 12))
     if not (0 <= quiet <= 30 and quiet <= mx <= 60):
         raise ValueError("Reply wait: quiet time 0-30 s, and the maximum must be between the quiet time and 60 s")
     return {"quiet": quiet, "max": mx}

@@ -88,3 +88,47 @@ def test_compare_replays_whole_burst(client, admin):
                     json={"message_id": msgs[1]["id"], "configs": [{"provider": "anthropic", "model": "claude-haiku-5-5", "effort": "low"}]}).json()
     first = (r["results"] if isinstance(r, dict) else r)[0]
     assert first["trace"]["steps"][0]["title"].startswith("Customer messages (2")
+
+
+def _slow_mock(monkeypatch, tools=()):
+    """Mock replies that take 1 s to write, like a real AI call."""
+    import app.services.chat as chat
+    real = chat.mock_agent
+
+    def slow(retrieval):
+        time.sleep(1.0)
+        r = real(retrieval)
+        r.tools_used = [{"name": t, "input": {}, "ok": True} for t in tools]
+        return r
+    monkeypatch.setattr(chat, "mock_agent", slow)
+
+
+def _late_burst(client, sid):
+    """hello, then (after the pause, while the reply is being written) another message."""
+    out = {}
+    def first():
+        out[0] = client.post("/api/chat", data={"session_id": sid, "text": "hello"}).json()
+    th = threading.Thread(target=first); th.start()
+    time.sleep(0.4 + 0.5)  # quiet time in tests is 0.4 s: the draft is half written now
+    out[1] = client.post("/api/chat", data={"session_id": sid, "text": "are you?"}).json()
+    th.join()
+    return out, client.get(f"/api/chat/{sid}").json()
+
+
+def test_message_during_draft_redoes_the_reply(client, admin, monkeypatch):
+    _slow_mock(monkeypatch)
+    out, hist = _late_burst(client, "slow-1")
+    assert [m["role"] for m in hist["messages"]] == ["customer", "customer", "bot"]
+    assert out[0]["answers"] == out[1]["answers"] and len(out[0]["answers"]) == 2
+    conv = hist["conversation_id"]
+    bot = client.get(f"/api/admin/conversations/{conv}", headers=admin).json()["messages"][-1]
+    assert bot["meta"]["redone"] == 1
+    titles = [s["title"] for s in client.get(f"/api/admin/traces/{bot['id']}", headers=admin).json()["steps"]]
+    assert "Draft 1 thrown away: customer kept typing" in titles
+
+
+def test_draft_that_changed_something_is_still_sent(client, monkeypatch):
+    _slow_mock(monkeypatch, tools=["create_order"])
+    out, hist = _late_burst(client, "slow-2")
+    assert [m["role"] for m in hist["messages"]] == ["customer", "customer", "bot", "bot"]
+    assert out[0]["answers"] != out[1]["answers"]

@@ -245,13 +245,17 @@ Answering each one separately would start overlapping AI runs, give duplicate re
 times as much. Instead, each conversation has a small batcher (`app/services/chat.py`):
 
 1. Every message is saved at once (the Meta webhook and the chat endpoints return immediately).
-2. The reply waits until the customer pauses for **2.5 s**, but never more than **10 s** after the first
+2. The reply waits until the customer pauses for **3 s**, but never more than **12 s** after the first
    message (Settings → "Customers who send many messages quickly"; `REPLY_QUIET_SECONDS`,
    `REPLY_MAX_WAIT_SECONDS`; 0 = answer every message on its own).
 3. All waiting messages (text and photos) go to retrieval and the AI as **one turn**, and one reply answers them.
-   Only one reply runs at a time per conversation; messages that arrive while it runs form the next batch.
-4. The breakdown starts with "Customer messages (N, answered together)" and "Waited for the customer to
-   finish typing"; the reply's `meta.answers` lists the message ids it answered. Compare models re-runs the whole burst.
+   Only one reply runs at a time per conversation.
+4. People type at different speeds, so a pause is never a perfect signal. If a new message arrives while the
+   reply is still being written, that **draft is thrown away** and all messages are answered together
+   (at most 2 times; its small cost is still recorded). A draft that already placed or cancelled an order,
+   saved customer details or handed over to a human is always sent, and the new message gets the next reply.
+5. The breakdown starts with "Customer messages (N, answered together)" and "Waited for the customer to
+   finish typing" (plus "Draft thrown away: customer kept typing" with the unsent draft); the reply's `meta.answers` lists the message ids it answered. Compare models re-runs the whole burst.
 
 Both test screens behave the same way: you can keep sending while the bot is "typing", like on Messenger.
 Messages left unanswered by a restart are answered when the server starts again (if under 15 minutes old).

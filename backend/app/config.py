@@ -36,8 +36,8 @@ class Settings(BaseSettings):
     history_messages: int = 12
     # Customers often send several short messages in a row. The bot waits this long after the
     # last one and answers them together, but never longer than the max after the first one.
-    reply_quiet_seconds: float = 2.5
-    reply_max_wait_seconds: float = 10.0
+    reply_quiet_seconds: float = 3.0
+    reply_max_wait_seconds: float = 12.0
     # "mock" answers without calling Claude: for load tests and offline demos.
     llm_mode: str = "claude"
 

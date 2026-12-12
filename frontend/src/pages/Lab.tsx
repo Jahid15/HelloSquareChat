@@ -147,7 +147,7 @@ export default function Lab() {
                   {m.text && <p>{m.text}</p>}
                   {!!m.images?.length && <div className="photo-strip">{m.images.map((src) => <img key={src} src={media(src)} alt="Product photo" />)}</div>}
                   {m.role === "bot" && (m.meta?.answers?.length ?? 0) > 1 && (
-                    <span className="batch-note small">Answered {m.meta.answers.length} messages together (customer sent them quickly)</span>
+                    <span className="batch-note small">Answered {m.meta.answers.length} messages together (customer sent them quickly){m.meta.redone ? ` · first draft thrown away: a message came while it was being written` : ""}</span>
                   )}
                   {m.role === "bot" && <UsageLine u={m.meta?.usage} />}
                   {m.role === "bot" && (

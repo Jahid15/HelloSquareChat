@@ -49,6 +49,7 @@ class Outgoing:
     images: list[str] = field(default_factory=list)  # product photos (paths under DATA_DIR) sent after the text
     answers: list[int] = field(default_factory=list)  # customer message ids this reply answers
     customer_message_id: int | None = None
+    discarded: dict | None = None  # set when the draft was thrown away because the customer kept typing
 
 
 def get_conversation(db: Session, channel: str, external_id: str, name: str | None = None) -> Conversation:
@@ -183,6 +184,13 @@ class _State:
     timer: threading.Timer | None = None
     running: bool = False
     override: dict | None = None
+    redone: list[dict] = field(default_factory=list)   # drafts thrown away because the customer kept typing
+
+
+# A draft reply that only used these tools can be thrown away and redone when the customer sends
+# more while it is being written. Drafts that changed something (order, profile, handover) are sent.
+READ_ONLY_TOOLS = {"search_knowledge", "quote_order", "send_product_photos", "get_my_orders"}
+MAX_REDOS = 2
 
 
 _lock = threading.Lock()
@@ -191,10 +199,19 @@ _events: dict[int, threading.Event] = {}
 _results: dict[int, Outgoing] = {}
 
 
+def superseded(conv_id: int) -> bool:
+    """True if the customer sent another message while this reply was being written."""
+    with _lock:
+        st = _states.get(conv_id)
+        return bool(st and st.pending and len(st.redone) < MAX_REDOS)
+
+
 def _schedule(conv_id: int, st: _State) -> None:
     """(Re)starts the quiet timer. Call with _lock held."""
     quiet, max_wait = runtime.reply_wait()
-    delay = max(0.0, min(quiet, st.first_at + max_wait - time.monotonic()))
+    # after a thrown-away draft the customer is clearly still typing: always give them the quiet time
+    limit = st.first_at + max_wait + (quiet if st.redone else 0)
+    delay = max(0.0, min(quiet, limit - time.monotonic()))
     if st.timer:
         st.timer.cancel()
     st.timer = threading.Timer(delay, _run, [conv_id])
@@ -230,16 +247,27 @@ def _run(conv_id: int) -> None:
             return
         batch, st.pending = st.pending, []
         st.running, st.timer = True, None
-        override, st.override = st.override, None
+        override = st.override
         waited = time.monotonic() - st.first_at
+        redone = list(st.redone)
     out = None
     try:
-        out = answer(conv_id, batch, override, waited)
+        out = answer(conv_id, batch, override, waited, redone)
+        if out.discarded is not None:  # customer kept typing: answer everything together instead
+            with _lock:
+                st.pending = batch + st.pending
+                st.redone.append(out.discarded)
+                st.running = False
+                _schedule(conv_id, st)
+            return
         _deliver(out)
     except Exception:
         log.exception("reply for conversation %s failed", conv_id)
     finally:
+        if out is not None and out.discarded is not None:
+            return
         with _lock:
+            st.override, st.redone = None, []
             for mid in batch:
                 if out:
                     _results[mid] = out
@@ -291,9 +319,11 @@ def recover_unanswered(max_age_minutes: int = 15) -> int:
 
 # ---------------- answering ----------------
 
-def answer(conv_id: int, msg_ids: list[int], override: dict | None, waited_s: float = 0.0) -> Outgoing:
+def answer(conv_id: int, msg_ids: list[int], override: dict | None, waited_s: float = 0.0,
+           redone: list[dict] | None = None) -> Outgoing:
     """One reply for one or more customer messages (the newest one is the turn; earlier unanswered
-    ones are merged into it)."""
+    ones are merged into it). If the customer sends more while the reply is being written and the
+    draft changed nothing, the draft is thrown away (Outgoing.discarded) and everything is answered together."""
     s = get_settings()
     with SessionLocal() as db:
         conv = db.get(Conversation, conv_id)
@@ -319,7 +349,12 @@ def answer(conv_id: int, msg_ids: list[int], override: dict | None, waited_s: fl
                ms=int(waited_s * 1000),
                rule=f"The reply starts after {quiet:g} s without a new message (at most {max_wait:g} s after the first), "
                     "so a burst of short messages gets one answer instead of one per message. "
-                    "Messages that arrive while a reply is being written go into the next reply.")
+                    "If another message arrives while the reply is being written, that draft is thrown away "
+                    "and all messages are answered together (unless the draft already placed or changed something).")
+        for i, d in enumerate(redone or [], 1):
+            tr.add("decision", f"Draft {i} thrown away: customer kept typing",
+                   f"a new message arrived while this draft was being written ({d['ms'] / 1000:.1f} s of work, ${d['cost_usd']:.5f}); it was not sent",
+                   ms=d["ms"], draft=d["text"], answered=d["answers"])
         retrieval = retrieve(text_all, images, tr)
         for m in msgs:
             m.meta = {**(m.meta or {}), "retrieval": retrieval.to_meta(), **({"batch": msg_ids} if len(msgs) > 1 else {})}
@@ -348,6 +383,17 @@ def answer(conv_id: int, msg_ids: list[int], override: dict | None, waited_s: fl
             text, reply_meta = HANDOVER_FAIL_TEXT, {"error": str(e)[:300], "model": cfg.label}
             tr.add("decision", "AI failed", f"{type(e).__name__}: {str(e)[:200]} → apology sent, chat handed to a human")
         reply_meta.update(answers=msg_ids, waited_ms=int(waited_s * 1000))
+        if redone:
+            reply_meta["redone"] = len(redone)
+
+        changed = any(t["name"] not in READ_ONLY_TOOLS for t in reply_meta.get("tools", []))
+        if "error" not in reply_meta and not changed and superseded(conv_id):
+            db.rollback()  # nothing this draft did is kept
+            costs.record(calls, "lab" if cust.channel == "lab" else "chat", conv_id, None, note="draft thrown away")
+            ms = int(reply_meta.get("retrieval_ms", 0) + reply_meta.get("llm_ms", 0))
+            return Outgoing(None, None, conv_id, answers=msg_ids, discarded={
+                "text": text[:300], "answers": msg_ids, "cost_usd": costs.total(calls)["cost_usd"],
+                "ms": ms})
 
         if conv.status == "needs_human":
             conv.unread += 1
