@@ -32,14 +32,33 @@ def chunk(cid: str) -> dict | None:
 
 def alias_matches(text: str) -> list[str]:
     """Product codes whose name or alias appears in the text (helps Banglish and Bangla queries)."""
+    return list(alias_hits(text))
+
+
+def alias_hits(text: str) -> dict[str, list[str]]:
+    """{product code: the words that matched}."""
     t = (text or "").lower()
-    return [code for code, words in _load()["aliases"] if any(w in t for w in words)]
+    out = {}
+    for code, words in _load()["aliases"]:
+        found = [w for w in words if w in t]
+        if found:
+            out[code] = found
+    return out
 
 
 def section_matches(text: str) -> list[str]:
     """Policy section chunk ids whose customer keywords appear in the text."""
+    return list(section_hits(text))
+
+
+def section_hits(text: str) -> dict[str, list[str]]:
+    """{section chunk id: the keywords that matched}."""
     from ..kb.schema import SECTION_KEYWORDS
     t = (text or "").lower()
     by_id = _load()["by_id"]
-    return [f"section-{k}" for k, words in SECTION_KEYWORDS.items()
-            if f"section-{k}" in by_id and any(w in t for w in words)]
+    out = {}
+    for k, words in SECTION_KEYWORDS.items():
+        found = [w for w in words if w in t]
+        if found and f"section-{k}" in by_id:
+            out[f"section-{k}"] = found
+    return out

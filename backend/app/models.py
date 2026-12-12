@@ -107,3 +107,20 @@ class ApiCall(Base):
     conversation_id: Mapped[int | None] = mapped_column(Integer, index=True)
     message_id: Mapped[int | None] = mapped_column(Integer)
     note: Mapped[str | None] = mapped_column(String(200))
+
+
+class ReplyTrace(Base):
+    """Step-by-step breakdown of how one bot reply was made (retrieval, prompt, AI calls, tools)."""
+    __tablename__ = "reply_traces"
+    message_id: Mapped[int] = mapped_column(Integer, primary_key=True)   # the bot message
+    conversation_id: Mapped[int] = mapped_column(Integer, index=True)
+    data: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class PromptText(Base):
+    """System prompts, stored once (traces point to them by hash instead of repeating ~20 KB each)."""
+    __tablename__ = "prompt_texts"
+    sha: Mapped[str] = mapped_column(String(16), primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

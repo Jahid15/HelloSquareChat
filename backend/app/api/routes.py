@@ -48,7 +48,8 @@ def login(body: LoginIn):
 @router.get("/health")
 def health():
     s = get_settings()
-    return {"ok": True, "indexes": indexes_ready(), "llm_mode": s.llm_mode, "model": s.claude_model}
+    from ..services.chat import chat_config
+    return {"ok": True, "indexes": indexes_ready(), "llm_mode": s.llm_mode, "model": chat_config().label}
 
 
 # ---------------- web chat (customer side, used for local testing and the website widget) ----------------

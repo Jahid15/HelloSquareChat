@@ -6,8 +6,9 @@ from dataclasses import asdict, dataclass, field
 from PIL import Image
 
 from ..config import get_settings
+from ..llm.trace import NullTrace, Trace
 from .index import ImageMatch, search_image, search_text
-from .knowledge import alias_matches, chunk, section_matches
+from .knowledge import alias_hits, chunk, section_hits
 
 
 @dataclass
@@ -44,29 +45,71 @@ class Retrieval:
         return "\n".join(lines)
 
 
-def retrieve(text: str | None, image: Image.Image | None) -> Retrieval:
+def retrieve(text: str | None, image: Image.Image | None, trace: Trace | None = None) -> Retrieval:
     s = get_settings()
+    tr = trace or NullTrace()
     t0 = time.perf_counter()
     r = Retrieval()
     if image is not None:
-        r.image_matches = search_image(image)
-        if r.image_matches and r.image_matches[0].score >= s.image_match_threshold:
-            r.confident_sku = r.image_matches[0].sku
+        d: dict = {}
+        with tr.step("embed", "Photo → vector", f"OpenCLIP {s.clip_model} ({s.embed_backend})") as st:
+            r.image_matches = search_image(image, detail=d)
+            st["data"] = {"model": f"OpenCLIP {s.clip_model} / {s.clip_pretrained}", "backend": s.embed_backend,
+                          "size": f"{image.width}x{image.height}", **d.get("vector", {})}
+        top = r.image_matches[0] if r.image_matches else None
+        tr.add("search", "Image search (FAISS)",
+               f"{d.get('index_size', 0)} product photos compared; best {top.sku} at {top.score:.2f}" if top else "No product photos indexed",
+               ms=d.get("search_ms"), nearest_photos=d.get("nearest_photos", []),
+               products=[{"sku": m.sku, "name": m.name, "score": m.score, "closest_variant": m.variant} for m in r.image_matches])
+        if top and top.score >= s.image_match_threshold:
+            r.confident_sku = top.sku
+            tr.add("decision", "Confident photo match", f"{top.score:.2f} ≥ threshold {s.image_match_threshold} → it is {top.sku} ({top.name})",
+                   rule="The product's details are added to the context and the AI is told to confirm colour/size.")
+        else:
+            tr.add("decision", "No confident photo match",
+                   f"best {top.score:.2f} < threshold {s.image_match_threshold}" if top else "nothing to compare",
+                   rule="The AI is told to look at the picture itself and say politely if we don't sell it. "
+                        "The closest product is still added to the context.")
 
     query = (text or "").strip()
     hits: dict[str, dict] = {}
     if query:
-        for h in search_text(query, s.text_top_k):
+        d = {}
+        with tr.step("embed", "Question → vector", f"{s.text_model.split('/')[-1]} ({s.embed_backend})") as st:
+            found = search_text(query, s.text_top_k, detail=d)
+            st["data"] = {"model": s.text_model, "backend": s.embed_backend, "text": query, **d.get("vector", {}),
+                          "note": "Vectors are normalised, so the search score is cosine similarity (1 = same meaning)."}
+        for h in found:
             hits[h["id"]] = h
-    # Always include the product chunk for keyword hits and for the image match.
-    wanted = set(alias_matches(query)) if query else set()
-    if r.image_matches:
-        wanted.add(r.confident_sku or r.image_matches[0].sku)
-    ids = [f"product-{sku}" for sku in wanted] + (section_matches(query) if query else [])
-    for cid in ids:
-        c = chunk(cid)
-        if c:
-            hits.setdefault(c["id"], {**c, "score": None})
+        tr.add("search", "Text search (FAISS)",
+               f"{d.get('index_size', 0)} passages searched → top {len(found)} chunks: " + ", ".join(f"{h['id']} {h['score']:.2f}" for h in found),
+               ms=d.get("search_ms"), top_k=s.text_top_k, passages=d.get("raw", []),
+               rule="Each chunk is split into short passages; a chunk scores as its best passage. Duplicates are skipped.")
+    else:
+        tr.add("search", "Text search skipped", "The customer sent only a picture.")
+
+    with tr.step("search", "Keyword matches") as st:
+        aliases = alias_hits(query) if query else {}
+        sections = section_hits(query) if query else {}
+        wanted = set(aliases)
+        if r.image_matches:
+            wanted.add(r.confident_sku or r.image_matches[0].sku)
+        added = []
+        for cid in [f"product-{sku}" for sku in wanted] + list(sections):
+            c = chunk(cid)
+            if c and c["id"] not in hits:
+                hits[c["id"]] = {**c, "score": None}
+                added.append(cid)
+        st["summary"] = (f"products {', '.join(aliases) or 'none'} · policies {', '.join(k.removeprefix('section-') for k in sections) or 'none'}"
+                         + (f" → added {', '.join(added)}" if added else " → nothing new to add"))
+        st["data"] = {"product_words": aliases, "policy_words": sections, "added": added,
+                      "rule": "Product names/aliases and policy words (e.g. 'delivery', 'ferot') always bring in their chunk, "
+                              "even if the vector search missed it."}
     r.text_hits = list(hits.values())
     r.ms = int((time.perf_counter() - t0) * 1000)
+    ctx = r.context()
+    tr.add("decision", "Context for the AI",
+           f"{len(r.text_hits)} chunks, {len(ctx):,} characters" if r.text_hits else
+           "Nothing relevant found → the AI gets no extra facts; it may call search_knowledge or hand over to a human",
+           chunks=[{"id": h["id"], "score": h.get("score"), "text": h["text"]} for h in r.text_hits], context=ctx)
     return r

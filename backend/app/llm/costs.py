@@ -67,6 +67,12 @@ def cost(d: dict) -> float:
     return round(usd + d.get("web_searches", 0) * WEB_SEARCH_USD, 6)
 
 
+def fmt_tokens(c: dict) -> str:
+    prompt = c["input"] + c["cache_read"] + c["cache_write"]
+    cached = f" ({round(100 * c['cache_read'] / prompt)}% cached)" if c["cache_read"] and prompt else ""
+    return f"{prompt:,} in{cached} / {c['output']:,} out"
+
+
 def total(calls: list[dict]) -> dict:
     """Sum of several calls (one bot reply can take several requests when tools are used)."""
     t = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "web_searches": 0, "cost_usd": 0.0}

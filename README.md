@@ -27,6 +27,7 @@ chats to a human. Shop staff manage everything from a responsive web dashboard.
 - [Run with Docker](#run-with-docker)
 - [Connect Messenger and WhatsApp](#connect-messenger-and-whatsapp)
 - [Add real product photos and videos](#add-real-product-photos-and-videos)
+- [Test lab: reply breakdown and model comparison](#test-lab-reply-breakdown-and-model-comparison)
 - [API usage and cost tracking](#api-usage-and-cost-tracking-dashboard--usage)
 - [Evaluation results](#evaluation-results)
 - [Project structure](#project-structure)
@@ -210,6 +211,32 @@ Everything the bot knows is entered and checked in the dashboard, not in files:
 On first start the demo shop (`data/shop/*`) is imported, with some refund and pre-order details
 left empty on purpose so the checklist and advisor have something to show.
 `python -m scripts.build_index` does the same build from the command line.
+
+## Test lab: reply breakdown and model comparison
+
+`/chat` is the customer's view. **Dashboard → Test lab** is the admin view of the same bot:
+
+- **Model per message.** Pick provider, model and effort before each message.
+- **Breakdown of every reply** (also in Inbox → details → Full breakdown), with time, tokens and cost
+  (USD and Taka) per step:
+  1. customer message (text / photo)
+  2. question → vector (model, 384 numbers) and photo → vector (OpenCLIP, 512 numbers)
+  3. FAISS search: every passage scanned with its score, which chunks were kept and why others were skipped;
+     for photos the nearest product photos and the threshold decision (confident match or not)
+  4. keyword matches (product aliases, policy words) and what they added
+  5. the exact context the AI receives, or what happens when nothing is found
+  6. the full prompt: system instructions, chat memory, customer message, context, tools, model settings
+  7. each AI call: reasoning summary (lab only), text, tool requests, stop reason, tokens, cost
+  8. each tool call: input, result, and for photos how they were chosen (candidates, labels, skipped files)
+  9. the reply and photos sent, and how they are delivered on each channel
+- **Compare models.** Re-answer a customer message with up to 4 models side by side (reply, photos,
+  time, cost, tools, breakdown). Dry run: orders, stock and profile changes are rolled back.
+
+**Dashboard → Settings** chooses the AI that answers customers (no restart). Besides Claude, any
+OpenAI-compatible provider can be added (OpenAI, Google Gemini, OpenRouter, Groq, DeepSeek, local
+Ollama) with its base URL, key, model names and prices. Keys are stored in the database and never
+sent back to the browser. Breakdowns are stored in `reply_traces`; the system prompt is stored once
+per version in `prompt_texts`.
 
 ## API usage and cost tracking (dashboard → Usage)
 

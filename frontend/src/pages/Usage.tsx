@@ -18,21 +18,21 @@ interface Summary {
   chat_price_per_mtok: { input: number; output: number; cache_read: number; cache_write: number };
   official_configured: boolean;
   llm_mode: string;
+  usd_bdt: number;
 }
 interface Official { configured: boolean; total_usd?: number; by_model?: Record<string, number>; since?: string; refreshed_at?: string | null; note?: string }
 interface TopConv extends Sums { conversation_id: number; customer: string; channel: string | null; replies: number }
 interface Call { id: number; at: string; source: string; model: string; input: number; cache_read: number; cache_write: number; output: number; web_searches: number; cost_usd: number; ms: number; conversation_id: number | null; note: string | null }
 
-const SOURCES: Record<string, string> = { chat: "Customer chats", advisor: "AI advisor", media: "Photo / video checks" };
-const SOURCE_COLORS: Record<string, string> = { chat: "var(--brand)", advisor: "#7c5cff", media: "#e59f1a" };
-const RATE_KEY = "gg_usd_bdt";
+const SOURCES: Record<string, string> = { chat: "Customer chats", lab: "Test lab", advisor: "AI advisor", media: "Photo / video checks" };
+const SOURCE_COLORS: Record<string, string> = { chat: "var(--brand)", lab: "#94a3b8", advisor: "#7c5cff", media: "#e59f1a" };
 
 export default function Usage() {
   const { data: s, refresh } = usePoll(() => api<Summary>("/api/admin/usage"), 10000);
   const { data: top } = usePoll(() => api<TopConv[]>("/api/admin/usage/conversations"), 20000);
   const [source, setSource] = useState("");
   const { data: calls } = usePoll(() => api<Call[]>(`/api/admin/usage/recent?limit=60${source ? `&source=${source}` : ""}`), 10000, [source]);
-  const [rate, setRate] = useState(() => Number(localStorage.getItem(RATE_KEY)) || 122);
+  const rate = s?.usd_bdt ?? 122;
   const bdt = (n: number) => `≈ ৳${(n * rate).toLocaleString("en-IN", { maximumFractionDigits: n * rate < 10 ? 2 : 0 })}`;
 
   if (!s) return <div className="page"><p className="muted">Loading…</p></div>;
@@ -46,9 +46,7 @@ export default function Usage() {
           <h1>API usage &amp; cost</h1>
           <p className="muted small">Every Claude request is logged with its tokens and cost (list prices). Updates every 10 s.</p>
         </div>
-        <label className="rate small">1 USD =
-          <input type="number" min={1} step={0.5} value={rate} onChange={(e) => { const v = Number(e.target.value) || 122; setRate(v); localStorage.setItem(RATE_KEY, String(v)); }} /> ৳
-        </label>
+        <Link className="rate small" to="/settings">1 USD = ৳{rate} (change in Settings)</Link>
       </header>
       {s.llm_mode === "mock" && <div className="banner warn">LLM_MODE=mock: replies don't call Claude, so nothing is spent.</div>}
 

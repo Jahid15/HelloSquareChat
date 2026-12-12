@@ -13,6 +13,7 @@ from .db import init_db
 from .kb import media as kb_media
 from .kb.routes import kb as kb_router
 from .api.usage import router as usage_router
+from .api.lab import router as lab_router
 from .kb.seed import seed_kb
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -75,6 +76,7 @@ app.include_router(api_router)
 app.include_router(admin)
 app.include_router(kb_router)
 app.include_router(usage_router)
+app.include_router(lab_router)
 app.include_router(meta_router)
 settings.data_dir.mkdir(parents=True, exist_ok=True)
 # /media/uploads/... = customer photos, /media/catalog/... = product files from the knowledge base

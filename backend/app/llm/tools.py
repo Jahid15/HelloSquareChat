@@ -14,6 +14,7 @@ from ..models import Conversation, Customer, Order
 from ..rag.index import search_text
 
 ATTACH_KEY = "_attach"  # tool results carry file paths to send under this key; never shown to the model
+DETAIL_KEY = "_detail"  # extra explanation for the breakdown view; never shown to the model
 PHONE_RE = re.compile(r"^01[3-9]\d{8}$")
 BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 
@@ -242,7 +243,7 @@ def _rank(m) -> tuple:
     return (PHOTO_ORDER.index(lab) if lab in PHOTO_ORDER else len(PHOTO_ORDER), m.id)
 
 
-def pick_photos(db: Session, ref: str, n: int = 3) -> tuple[KbProduct, dict | None, list]:
+def pick_photos(db: Session, ref: str, n: int = 3) -> tuple[KbProduct, dict | None, list, dict]:
     """Photos for a variant SKU (its own photos first, then shared ones) or a product code
     (shared photos first, then one per variant)."""
     found = catalog.find_variant(db, ref)
@@ -251,7 +252,10 @@ def pick_photos(db: Session, ref: str, n: int = 3) -> tuple[KbProduct, dict | No
         codes = ", ".join(x.code for x in catalog.products(db))
         raise ToolError(f"Unknown SKU or product code {ref}. Product codes: {codes}.")
     n = max(1, min(int(n or 3), 5))
-    imgs = sorted((m for m in catalog.media_for(db, p.id) if _sendable(m)), key=_rank)
+    allm = [m for m in catalog.media_for(db, p.id) if m.kind == "image"]
+    imgs = sorted((m for m in allm if _sendable(m)), key=_rank)
+    skipped = [{"file": m.path.rsplit("/", 1)[-1], "label": m.label, "status": m.status,
+                "why": _why_not(m)} for m in allm if not _sendable(m)]
     shared = [m for m in imgs if not m.variant_id]
     if v:
         order = [m for m in imgs if m.variant_id == v.get("id")] + shared
@@ -262,7 +266,29 @@ def pick_photos(db: Session, ref: str, n: int = 3) -> tuple[KbProduct, dict | No
                 seen.add(m.variant_id)
                 firsts.append(m)
         order = shared + firsts + [m for m in imgs if m not in shared and m not in firsts]
-    return p, v, order[:n]
+    detail = {
+        "asked_for": ref, "product": p.code, "variant": catalog.variant_label(v) if v else "any (product code given)",
+        "rule": ("Variant SKU: that variant's own photos first, then photos shared by all variants. "
+                 if v else "Product code: shared photos first, then the best photo of each variant. ")
+                + "Within each group: front, side, in-hand, worn, back... (screenshots last). "
+                "Photos flagged by the upload check as wrong product or poor quality are skipped.",
+        "candidates": [{"file": m.path.rsplit("/", 1)[-1], "label": m.label or "other",
+                        "for": "all variants" if not m.variant_id else m.variant_id, "chosen": m in order[:n]}
+                       for m in order],
+        "skipped": skipped, "max": n,
+    }
+    return p, v, order[:n], detail
+
+
+def _why_not(m) -> str:
+    if m.status not in ("ready", "needs_attention"):
+        return f"still {m.status}"
+    ai = (m.checks or {}).get("ai") or {}
+    if ai.get("matches_product") == "no":
+        return "upload check: not this product"
+    if ai.get("quality") == "poor":
+        return "upload check: poor quality"
+    return "file missing on disk"
 
 
 def _order_code(db: Session) -> str:
@@ -303,7 +329,7 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
         return {"order_code": order.code, "total": order.total, "status": order.status, "payment_terms": q["payment_terms"]}
 
     if name == "send_product_photos":
-        p, v, photos = pick_photos(db, args["sku"], args.get("max_photos") or 3)
+        p, v, photos, detail = pick_photos(db, args["sku"], args.get("max_photos") or 3)
         if not photos:
             raise ToolError(f"No photos uploaded yet for {p.data.get('name')}. Tell the customer you will "
                             "share photos soon, or hand over to a human if they insist.")
@@ -315,6 +341,7 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
             "photos": [{"label": m.label, "variant": variants.get(m.variant_id, "all variants")} for m in photos],
             "note": "The photos are delivered after your text message. Do not paste links.",
             ATTACH_KEY: [m.path for m in photos],
+            DETAIL_KEY: detail,
         }
 
     if name == "get_my_orders":

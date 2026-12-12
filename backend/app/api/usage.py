@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_db
 from ..kb import catalog
-from ..llm import costs
+from ..llm import costs, runtime
 from ..models import ApiCall, Conversation, Customer
 from .routes import conversation_usage, iso, require_admin
 
@@ -125,14 +125,18 @@ def summary(db: Session = Depends(get_db)):
                    "remaining_usd": round(remaining, 4),
                    "replies_left": int(remaining / avg["cost_usd"]) if avg["cost_usd"] and remaining > 0 else None}
 
-    chat_price = costs.price(s.claude_model)
+    from ..services.chat import chat_config
+    cfg = chat_config()
+    chat_price = (costs.price(cfg.model) if cfg.kind == "anthropic"
+                  else (cfg.price_in, cfg.price_out, cfg.price_cached if cfg.price_cached is not None else cfg.price_in, 0))
     return {
         "periods": periods, "by_source": by_source, "by_model": by_model, "daily": daily, "per_reply": avg,
         "balance": balance, "memory": _memory(),
-        "models": {"chat": s.claude_model, "advisor": s.advisor_model, "media": s.media_model or s.claude_model},
+        "models": {"chat": cfg.label, "advisor": s.advisor_model, "media": s.media_model or s.claude_model},
         "chat_price_per_mtok": {"input": chat_price[0], "output": chat_price[1], "cache_read": chat_price[2],
                                 "cache_write": chat_price[3]},
         "official_configured": bool(s.anthropic_admin_key),
+        "usd_bdt": runtime.load(db)["usd_bdt"],
         "llm_mode": s.llm_mode,
     }
 

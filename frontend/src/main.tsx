@@ -11,6 +11,8 @@ import Overview from "./pages/Overview";
 import Knowledge from "./pages/Knowledge";
 import TestChat from "./pages/TestChat";
 import Usage from "./pages/Usage";
+import Lab from "./pages/Lab";
+import Settings from "./pages/Settings";
 
 const NAV = [
   { to: "/", label: "Overview", icon: "◧" },
@@ -18,7 +20,9 @@ const NAV = [
   { to: "/orders", label: "Orders", icon: "▤" },
   { to: "/customers", label: "Customers", icon: "☺" },
   { to: "/knowledge", label: "Knowledge", icon: "◫" },
+  { to: "/lab", label: "Test lab", icon: "⚗" },
   { to: "/usage", label: "Usage", icon: "$" },
+  { to: "/settings", label: "Settings", icon: "⚙" },
 ];
 
 function Shell() {
@@ -43,7 +47,7 @@ function Shell() {
           ))}
           <a className="navlink" href="/chat" target="_blank" rel="noreferrer">
             <span className="navicon" aria-hidden>↗</span>
-            <span>Test chat</span>
+            <span>Customer view</span>
           </a>
         </nav>
         <button className="ghost logout" onClick={() => { auth.clear(); nav("/login"); }}>Log out</button>
@@ -68,6 +72,8 @@ createRoot(document.getElementById("root")!).render(
           <Route path="orders" element={<Orders />} />
           <Route path="customers" element={<Customers />} />
           <Route path="usage" element={<Usage />} />
+          <Route path="lab" element={<Lab />} />
+          <Route path="settings" element={<Settings />} />
           <Route path="knowledge" element={<Knowledge />} />
           <Route path="knowledge/s/:key" element={<Knowledge />} />
           <Route path="knowledge/p/:id" element={<Knowledge />} />
