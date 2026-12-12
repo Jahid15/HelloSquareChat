@@ -14,24 +14,34 @@ int8 ONNX.
 
 ## 2. Data
 
-| Item | Content | Location |
+All knowledge lives in the database and is edited in the dashboard (**Knowledge** page). The demo
+shop in `data/shop/` is imported once, on first start.
+
+| Item | Content | Where it is entered / stored |
 |---|---|---|
-| Products | 5 products: name (English + Bangla), price, regular price, stock, colours, warranty, specs, description, visual description, aliases (English, Banglish, Bangla) | `data/shop/products.json` |
-| Policies | Delivery charge by zone, delivery time, payment (COD / bKash / Nagad advance rule), returns, warranty, order process, shop info, wholesale | `data/shop/policies.md` |
-| FAQ | 20 typical questions in the shop's style | `data/shop/faq.md` |
-| Product media | Reference photos and videos per SKU (currently 6 generated placeholder pictures each) | `data/shop/media/<SKU>/` |
-| Video frames | Key frames extracted from product videos | `data/shop/frames/<SKU>/` |
-| Text test set | 30 questions: 9 Bangla, 12 Banglish, 9 English, each with the expected knowledge chunk(s) | `data/eval/text_queries.json` |
-| Image test set | 4 held-out pictures per product, different angles and backgrounds from the references | `data/eval/images/<SKU>/` |
+| Policy sections | 12 sections with 90+ typed fields: shop profile, delivery zones table (zone, areas, charge, days, COD), payment methods and advance rule, order process, returns, refunds, cancellation, warranty, offers and coupons, wholesale, bot behaviour, FAQ | Knowledge → section forms (`kb_sections`) |
+| Products | Name (English + Bangla), status, category, product type (original / non-brand / replica…), descriptions, aliases, specs, warranty, pre-order, custom fields | Knowledge → product (`kb_products`) |
+| Variants | Every combination of the product's options (e.g. Color × Size), each with SKU, price, regular price, stock, active flag | Knowledge → product → Variants |
+| Media | Photos, videos, voice notes and documents per variant or shared, with label, caption, checks, transcript | `kb_media` + `data/catalog/products/<CODE>-<name>/<variant>/…` |
+| Owner's answers | Answers to the advisor's questions (e.g. pre-order rules) | stored per section / product; embedded with it |
+| Text test set | 30 questions: 9 Bangla, 12 Banglish, 9 English, each with the expected chunk(s) | `data/eval/text_queries.json` |
+| Image test set | 4 held-out pictures per product | `data/eval/images/<SKU>/` |
 
-**Chunking.** One chunk per product (all facts in one place, so the LLM never sees half a
-product), one per policy section, one per FAQ entry, one for shop info: 33 chunks in total. The
-knowledge base is small, so structure-aware chunking beats fixed-size windows.
+**Chunking.** One chunk per product (all fields, variants with price and stock, owner's answers),
+one per policy section, one per FAQ entry, one per transcript or document: 36 chunks for the demo
+shop. The multilingual text model reads only about 128 tokens, so each chunk is embedded as several
+short passages (about 280 characters, each starting with the chunk title): 69 passages. A search
+hit on any passage returns the whole chunk.
 
-**Video frames** (`scripts/extract_frames.py`). Customers often screenshot a product *video* from
-the page, so frames from those videos go into the image index. OpenCV samples one frame per second,
-discards blurry frames (Laplacian variance < 30) and near-duplicates (HSV histogram correlation
-> 0.97), up to 12 frames per video. With `--ffmpeg`, FFmpeg's scene-change filter is used instead.
+**Media pipeline** (`app/kb/media.py`, one background worker). Photos: resolution, blur (variance of
+the Laplacian), brightness, near-duplicates and "looks more like another product" (CLIP cosine
+similarity against all other products' photos), then Claude vision returns a label, caption,
+colours and whether it matches the product and variant. Videos: ffprobe, 8 key frames (ffmpeg),
+which go into the image index with the variant, and speech-to-text with Whisper large-v3 (local
+Bengali script, GPU). Audio: speech-to-text. Documents: text from txt / md / csv / json / pdf. For
+transcripts and documents Claude corrects obvious speech-to-text errors and lists statements that
+contradict the catalogue. Files are renamed after their label and moved to their variant folder
+with a JSON sidecar.
 
 ## 3. Method
 
@@ -43,7 +53,8 @@ discards blurry frames (Laplacian variance < 30) and near-duplicates (HSV histog
 | Text embedding | `paraphrase-multilingual-MiniLM-L12-v2` (384-dim) | Supports Bangla and 50+ languages; small (118M) and fast on CPU |
 | Vector search | FAISS `IndexFlatIP` on L2-normalised vectors (= cosine) | Exact search is instant at this size; no tuning needed |
 | Image scoring | Best similarity per product among its reference images and frames; confident if ≥ threshold | Many references per product cover angles; per-product max is robust |
-| Keyword boost | Product chunk always added when a name or alias appears ("ঘড়ি", "charger fan", "airpods") | Fixes the multilingual model's weakness on short Banglish and Bangla queries |
+| Keyword boost | Product chunk always added when a name or alias appears ("ঘড়ি", "charger fan", "airpods"); policy section added when a customer word for it appears ("ferot", "ক্যাশ অন", "dhakar baire") | Fixes the multilingual model's weakness on short Banglish and Bangla queries |
+| Passages | Long chunks are split into short passages for embedding | The text model truncates at ~128 tokens |
 | Image → context | The matched product's chunk is always added to the context | Claude gets full facts for the recognised product |
 
 ### 3.2 Generation (Claude)
@@ -63,7 +74,9 @@ discards blurry frames (Laplacian variance < 30) and near-duplicates (HSV histog
   "[sent a photo, matched product GG-FN04]", and only the current picture is sent as an image.
 - **Tools** (`llm/tools.py`, strict JSON schemas): `search_knowledge`, `quote_order`,
   `create_order`, `get_my_orders`, `cancel_order`, `save_customer_info`, `handover_to_human`.
-  Tools validate everything (SKU, colour, stock, Bangladeshi phone format with +880 and Bangla
+  Delivery zones, charges, free-delivery threshold and the advance rule come from the Delivery and
+  Payment sections, so a policy change in the dashboard changes the bot's quotes at once.
+  Tools validate everything (variant SKU, stock, Bangladeshi phone format with +880 and Bangla
   digits, address length) and return errors that Claude can fix by asking the customer again.
   Tools act only on the current customer's data.
 
@@ -98,15 +111,48 @@ Quality cost of quantisation (same test set):
 
 | Backend | Text Hit@1 | Text Hit@4 | MRR | Context recall | Image Top-1 | Text query (median) | Image query (median) |
 |---|---|---|---|---|---|---|---|
-| PyTorch fp32 | 0.633 | 0.900 | 0.750 | 0.900 | 1.00 | 13.5 ms | 57 ms |
-| ONNX int8 | 0.533 | 0.867 | 0.683 | 0.900 | 1.00 | 4.3 ms | 66 ms |
+| PyTorch fp32 | 0.667 | 0.800 | 0.725 | 1.000 | 1.00 | 15 ms | 63 ms |
+| ONNX int8 | 0.667 | 0.767 | 0.717 | 1.000 | 1.00 | 5 ms | 85 ms |
 
-Context recall (what actually reaches the LLM) is unchanged at 0.90; int8 loses mostly on Hit@1
-for Banglish, which the keyword boost compensates for. Text search is 3× faster.
+int8 loses one Hit@4 on the same test set; context recall (what reaches the LLM) is the same.
+Text search is about 3× faster.
 
-## 5. Evaluation
+## 5. Knowledge base builder and advisor
 
-### 5.1 Retrieval (done)
+**Why.** A RAG bot is only as good as what the shop owner writes. Owners forget the details that
+cause real disputes in Bangladeshi f-commerce: who pays delivery when a parcel is refused, whether a
+bKash advance is refunded, pre-orders for out-of-stock items, return conditions. The builder turns
+this into a checklist and asks about it.
+
+**Three layers of checking.**
+1. *Deterministic checklist* (`kb/schema.py`): required and recommended fields, rules such as
+   "bKash accepted but no bKash number", "percentage advance without a percentage", at least 3
+   photos per variant. Gives the completeness score.
+2. *Built-in question bank* (`kb/questions.py`): about 50 questions an experienced seller would
+   ask, chosen by the data (e.g. the pre-order question appears until it is answered; a COD limit
+   question appears only when COD is accepted). Instant, no AI call. Answers become knowledge.
+3. *AI advisor* (`kb/advisor.py`): Claude Opus 5.5 (medium effort) prompted as a Bangladeshi
+   online seller with ten years of experience. It gets the section or product, the rest of the
+   shop (for contradictions), the checklist, the questions already shown, the owner's answers
+   and dismissed findings, and must return findings through a strict `submit_review` tool. It may
+   use web search (at most 3 searches) and must cite a page before naming another company or a
+   number; otherwise it describes common practice without names.
+
+**Observed result (live run, Refunds section of the demo shop, $0.12):** 12 findings, all
+specific to this shop, e.g. "Set advance refund to match free cancellation" (the Cancellation
+section says free, but the refund rule for the advance was empty), "Free-delivery orders returned
+for change of mind" (the 3000 Tk free-delivery rule breaks when part of an order is returned), and
+"Advance paid, then parcel refused at the door". It chose not to search the web and named no
+company.
+
+**Live media test.** A test video saying "the price is only 750 taka" was uploaded for the
+990 Tk fan: frames were extracted, Whisper transcribed the audio, and Claude flagged
+*Says "Price 750 Taka" but the catalogue says "Price 990 Taka"*. A test photo of the pink fan was
+labelled "front", matched to the Pink variant and moved to `…/pink/images/front-031.jpg`.
+
+## 6. Evaluation
+
+### 6.1 Retrieval (done)
 
 Run: `python -m eval.evaluate_retrieval` → `docs/results/retrieval_eval.json`.
 
@@ -114,27 +160,40 @@ Run: `python -m eval.evaluate_retrieval` → `docs/results/retrieval_eval.json`.
 (mean reciprocal rank of the first correct chunk), and context recall (the final context sent to
 Claude, after the keyword boost, contains a correct chunk).
 
-**Results by language (PyTorch fp32)**
+**Results by language (PyTorch fp32, knowledge base built in the dashboard)**
 
 | Language | n | Hit@1 | Hit@4 | MRR | Context recall |
 |---|---|---|---|---|---|
-| English | 9 | 0.889 | 1.000 | 0.944 | 1.000 |
-| Banglish | 12 | 0.583 | 0.917 | 0.708 | 0.917 |
-| Bangla | 9 | 0.444 | 0.778 | 0.611 | 0.778 |
-| **All** | 30 | 0.633 | 0.900 | 0.750 | 0.900 |
+| English | 9 | 1.000 | 1.000 | 1.000 | 1.000 |
+| Banglish | 12 | 0.667 | 0.750 | 0.708 | 1.000 |
+| Bangla | 9 | 0.333 | 0.667 | 0.472 | 1.000 |
+| **All** | 30 | 0.667 | 0.800 | 0.725 | 1.000 |
 
-**Misses (fp32)**
-- "delivery charge koto dhakar baire?" (Banglish) → payment chunks instead of the delivery chunk.
-- "ক্যাশ অন ডেলিভারি আছে?" (Bangla, "is COD available?") → district FAQ instead of payment policy.
-- "অর্ডার করব কিভাবে?" (Bangla, "how do I order?") → missed even though this exact phrase is in the
-  FAQ title.
+**What changed when the knowledge moved from Markdown files to the form-based knowledge base.**
+With the old hand-written Markdown (policies as natural sentences) the same test set gave Hit@1
+0.633, Hit@4 0.900, context recall 0.900. The first build from the structured forms dropped to
+Hit@4 0.767: product and section chunks had become longer than the text model's 128-token window,
+and short generic sections ("Offers", "Support") matched many questions. Three changes were
+measured one by one:
 
-**Finding.** English is near-perfect; **Bangla script is the weakest** even for exact phrases,
-which points to the small multilingual model's limited Bangla capacity rather than to the data.
-Planned improvements, in order: (1) hybrid search, adding BM25 keyword scores to vector scores;
-(2) a stronger multilingual embedding model (e.g. multilingual-E5 or BGE-M3) if it fits in memory;
-(3) adding Bangla paraphrases of FAQ questions to the chunks. Each will be measured on the same
-test set.
+| Change | Hit@1 | Hit@4 | Context recall |
+|---|---|---|---|
+| First build from the forms | 0.600 | 0.767 | 0.833 |
+| + split chunks into ~280-character passages, product name, aliases and price first | 0.700 | 0.767 | 0.833 |
+| + remove the generic section description from section text | 0.667 | 0.800 | 0.833 |
+| + policy keyword boost (customer words → section) | 0.667 | 0.800 | **1.000** |
+
+The keyword lists were written after looking at the misses in this test set, so the 1.000 is
+optimistic; it must be checked on new questions (planned: 30 more questions collected from real
+Messenger chats, kept apart from tuning).
+
+**Remaining misses (vector search only).** "ঘড়ি দিয়ে কি কথা বলা যায়?" (can I talk with the watch),
+"delivery charge koto dhakar baire?", "ক্যাশ অন ডেলিভারি আছে?", "product kharap hole ki ferot dite
+parbo?", "অর্ডার করব কিভাবে?", "product haate niye dekhe taka dite parbo?". All six are rescued by
+the keyword boost, but they show that **Bangla script and form-style text are the weakest
+combination** for this small model. Planned: hybrid BM25 + vector search; a stronger multilingual
+model (multilingual-E5 or BGE-M3) if it fits in memory; letting the advisor write Bangla and
+Banglish paraphrases of each policy into the chunk.
 
 **Images.** On the placeholder pictures: Top-1 = Top-3 = 1.00, mean similarity of correct matches
 0.93 (fp32) / 0.91 (int8); suggested threshold 0.90 / 0.86. Drawn placeholders are easy to tell
@@ -142,7 +201,7 @@ apart, so **these numbers do not represent real-world accuracy**. They will be r
 real product photos and phone screenshots, including similar-looking products and non-shop
 pictures (to test the "not our product" case).
 
-### 5.2 Response quality (planned, needs the Claude API key)
+### 6.2 Response quality (planned, needs the Claude API key)
 
 A test set of 40 conversations (single questions, screenshots, full order flows, handover
 triggers, prompt-injection attempts, out-of-catalogue products), each with a reference answer or
@@ -160,15 +219,15 @@ Scoring: automatic checks for tool calls and order fields, a Claude judge with a
 correctness and grounding, and manual review of a sample to check the judge. Results go in
 `docs/results/response_eval.json`.
 
-### 5.3 System tests
+### 6.3 System tests
 
-23 automated tests (`pytest`): order arithmetic, free delivery, colour and SKU validation, phone
+28 automated tests (`pytest`): order arithmetic, free delivery, variant SKU and stock validation, knowledge-base builder (schema, section checklist, variant generation, upload type / duplicate checks, files sorted into variant folders with sidecars, answering the pre-order question, applying an advisor suggestion, vector database build), phone
 normalisation (+880, spaces, Bangla digits), stock reduction and restoration, customers can't
 cancel others' orders, handover, web chat with image recognition, Messenger and WhatsApp webhook
 processing, duplicate delivery, Business Suite take-over, signature verification, dashboard auth,
 agent reply and mode switching. Load test: [LOAD_TEST.md](LOAD_TEST.md).
 
-## 6. Cost estimate (Claude)
+## 7. Cost estimate (Claude)
 
 Opus 5.5 list price: $4 per million input tokens, $20 per million output tokens; cached input
 $0.20 per million. A typical reply: ~3k cached tokens (system prompt + tools), ~2k uncached
@@ -181,19 +240,22 @@ will replace it with measured numbers. Cost levers: a cheaper model via `CLAUDE_
 (e.g. `claude-haiku-5-5` costs a small fraction of Opus) after checking it on the response-quality
 test set, keeping replies short, and the prompt cache.
 
-## 7. Limitations
+## 8. Limitations
 
 - Placeholder product pictures: image accuracy on real photos is not measured yet.
-- Bangla-script retrieval is the weakest part (Section 5.1).
+- Bangla-script retrieval is the weakest part (Section 6.1).
 - Single shared admin password; no per-agent accounts or audit log.
-- No voice-note understanding; no automatic bKash payment verification.
+- Customer voice notes are not understood yet (uploaded product videos and voice notes are);
+  no automatic bKash payment verification.
+- Speech-to-text runs only on the local PC (GPU Whisper); on the 1 GB server transcripts are typed.
+- The advisor's advice is a suggestion: the owner decides; it can be wrong about market practice.
 - Messenger in Meta development mode serves only users with a role on the app until App Review.
 - One server and one worker: no high availability.
 - The LLM can still word things badly or miss a handover; human review is part of the design.
 
-## 8. Future work
+## 9. Future work
 
-Hybrid BM25 + vector retrieval; real product media and screenshot test set; response-quality
+Hybrid BM25 + vector retrieval; a held-out question set for the keyword boost; real product media and screenshot test set; response-quality
 evaluation; Messenger App Review; WhatsApp production number; per-agent accounts and roles;
 Bengali voice notes (speech-to-text); an order-status SMS / Messenger notification when staff ship
 an order; a job queue for AI replies.

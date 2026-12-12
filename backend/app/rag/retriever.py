@@ -7,7 +7,7 @@ from PIL import Image
 
 from ..config import get_settings
 from .index import ImageMatch, search_image, search_text
-from .knowledge import alias_matches, build_chunks
+from .knowledge import alias_matches, chunk, section_matches
 
 
 @dataclass
@@ -30,9 +30,11 @@ class Retrieval:
         if self.image_matches:
             lines.append("IMAGE SEARCH (customer sent a picture; cosine similarity to our product photos):")
             for m in self.image_matches:
-                lines.append(f"- {m.sku} {m.name}: similarity {m.score:.2f}")
+                closest = f"; closest photo is of variant {m.variant_sku} ({m.variant})" if m.variant_sku else ""
+                lines.append(f"- {m.sku} {m.name}: similarity {m.score:.2f}{closest}")
             if self.confident_sku:
-                lines.append(f"=> Confident match: {self.confident_sku}.")
+                lines.append(f"=> Confident match: {self.confident_sku}. Confirm the colour/size with the customer "
+                             "unless the picture clearly shows it.")
             else:
                 lines.append("=> No confident match. Look at the picture yourself; if it is not one of our products, say so politely.")
         if self.text_hits:
@@ -60,11 +62,11 @@ def retrieve(text: str | None, image: Image.Image | None) -> Retrieval:
     wanted = set(alias_matches(query)) if query else set()
     if r.image_matches:
         wanted.add(r.confident_sku or r.image_matches[0].sku)
-    if wanted:
-        by_id = {c["id"]: c for c in build_chunks()}
-        for sku in wanted:
-            cid = f"product-{sku}"
-            hits.setdefault(cid, {**by_id[cid], "score": None})
+    ids = [f"product-{sku}" for sku in wanted] + (section_matches(query) if query else [])
+    for cid in ids:
+        c = chunk(cid)
+        if c:
+            hits.setdefault(c["id"], {**c, "score": None})
     r.text_hits = list(hits.values())
     r.ms = int((time.perf_counter() - t0) * 1000)
     return r

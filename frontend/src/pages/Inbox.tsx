@@ -215,7 +215,7 @@ function CustomerPanel({ c, open, onClose, onSaved }: { c: ConvDetail; open: boo
       {c.orders.map((o) => (
         <div key={o.id} className="mini-order">
           <div><strong>{o.code}</strong> <span className={`chip st-${o.status}`}>{o.status}</span></div>
-          <div className="small">{o.items.map((i) => `${i.qty}× ${i.name} (${i.color})`).join(", ")}</div>
+          <div className="small">{o.items.map((i) => `${i.qty}× ${i.name} (${i.variant ?? i.color})`).join(", ")}</div>
           <div className="small muted">{taka(o.total)} · {o.payment_method.toUpperCase()}</div>
         </div>
       ))}

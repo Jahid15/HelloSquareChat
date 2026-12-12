@@ -1,17 +1,18 @@
 """Tools Claude can call. Every price, total and validation is computed here in code, never by the model."""
+import copy
 import random
 import re
 import string
+import threading
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Conversation, Customer, Order, Product
+from ..kb import catalog
+from ..models import Conversation, Customer, Order
 from ..rag.index import search_text
 
 PHONE_RE = re.compile(r"^01[3-9]\d{8}$")
-DELIVERY = {"dhaka": 70, "dhaka_sub": 100, "outside": 130}
-FREE_DELIVERY_FROM = 3000
 BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 
 
@@ -28,19 +29,14 @@ _items_schema = {
     "items": {
         "type": "object",
         "properties": {
-            "sku": {"type": "string", "description": "Product SKU, e.g. GG-EB01"},
-            "color": {"type": "string", "description": "One of the product's colors"},
+            "sku": {"type": "string", "description": "Variant SKU from the catalogue, e.g. GG-FN04-PIN"},
             "qty": {"type": "integer", "description": "Quantity, 1 or more"},
         },
-        "required": ["sku", "color", "qty"],
+        "required": ["sku", "qty"],
         "additionalProperties": False,
     },
 }
-_zone = {
-    "type": "string",
-    "enum": ["dhaka", "dhaka_sub", "outside"],
-    "description": "dhaka = Dhaka city; dhaka_sub = Savar, Gazipur, Narayanganj, Keraniganj, Tongi; outside = any other district",
-}
+_zone = {"type": "string", "description": "Delivery zone id from the system prompt"}  # enum filled per catalogue
 
 TOOLS = [
     {
@@ -125,41 +121,90 @@ TOOLS = [
 for _t in TOOLS:
     _t["strict"] = True
 
+_spec_cache: dict = {"v": None}
+_spec_lock = threading.Lock()
+
+
+def zone_ids(db: Session) -> dict[str, dict]:
+    return {catalog.zone_id(z["zone"]): z for z in catalog.delivery_zones(db)}
+
+
+def tool_specs() -> list[dict]:
+    """TOOLS with the delivery-zone enum taken from the Delivery section (cached per catalogue version)."""
+    from ..db import SessionLocal
+    v = catalog.version()
+    with _spec_lock:
+        if _spec_cache["v"] != v:
+            with SessionLocal() as db:
+                ids = list(zone_ids(db)) or ["none"]
+            specs = copy.deepcopy(TOOLS)
+            for t in specs:
+                props = t["input_schema"]["properties"]
+                if "delivery_zone" in props:
+                    props["delivery_zone"]["enum"] = ids
+            _spec_cache.update(v=v, specs=specs)
+        return _spec_cache["specs"]
+
 
 class ToolError(Exception):
     pass
 
 
+def _resolve(db: Session, sku: str) -> tuple:
+    found = catalog.find_variant(db, sku)
+    if found:
+        return found
+    p = catalog.find_product(db, sku)  # a product code: fine if it has only one variant
+    if p:
+        vs = [v for v in p.data.get("variants") or [] if v.get("active", True)]
+        if len(vs) == 1:
+            return p, vs[0]
+        raise ToolError(f"{p.data.get('name')} has variants; ask which one: "
+                        + "; ".join(f"{v['sku']} = {catalog.variant_label(v)}" for v in vs))
+    valid = ", ".join(v["sku"] for p in catalog.products(db) for v in p.data.get("variants") or [] if v.get("active", True))
+    raise ToolError(f"Unknown SKU {sku}. Valid variant SKUs: {valid}.")
+
+
 def _quote(db: Session, items: list[dict], zone: str) -> dict:
     if not items:
         raise ToolError("No items given.")
-    if zone not in DELIVERY:
-        raise ToolError(f"Unknown delivery_zone {zone}.")
-    lines, subtotal = [], 0
+    zones = zone_ids(db)
+    if zone not in zones:
+        raise ToolError(f"Unknown delivery_zone {zone}. Valid: {', '.join(zones) or 'none (hand over to a human)'}.")
+    z = zones[zone]
+    lines, subtotal, extra = [], 0, 0
     for it in items:
-        p = db.scalar(select(Product).where(Product.sku == it["sku"].upper()))
-        if not p:
-            raise ToolError(f"Unknown SKU {it['sku']}. Valid: GG-EB01, GG-SW02, GG-PB03, GG-FN04, GG-SP05.")
+        p, v = _resolve(db, it["sku"])
         qty = int(it["qty"])
         if qty < 1:
             raise ToolError("Quantity must be at least 1.")
-        if qty > p.stock:
-            raise ToolError(f"Only {p.stock} pcs of {p.name} in stock.")
-        color = next((c for c in p.colors if c.lower() == str(it["color"]).lower()), None)
-        if not color:
-            raise ToolError(f"{p.name} comes in: {', '.join(p.colors)}.")
-        lines.append({"sku": p.sku, "name": p.name, "color": color, "qty": qty, "unit_price": p.price})
-        subtotal += p.price * qty
-    delivery = 0 if subtotal >= FREE_DELIVERY_FROM else DELIVERY[zone]
+        stock = v.get("stock")
+        if stock is not None and qty > stock:
+            pre = p.data.get("preorder")
+            raise ToolError(f"Only {stock} pcs of {p.data.get('name')} ({catalog.variant_label(v)}) in stock."
+                            + (f" Pre-order is possible ({p.data.get('preorder_days') or 'ask a human for the date'})."
+                               if pre else ""))
+        if not v.get("price"):
+            raise ToolError(f"No price set for {v['sku']}; hand over to a human.")
+        price = int(v["price"])
+        lines.append({"sku": v["sku"], "product_code": p.code, "name": p.data.get("name"),
+                      "variant": catalog.variant_label(v), "qty": qty, "unit_price": price})
+        subtotal += price * qty
+        extra += int(p.data.get("extra_delivery_charge") or 0) * qty
+    free_from = catalog.sections(db).get("delivery", {}).get("free_delivery_from")
+    delivery = 0 if free_from and subtotal >= float(free_from) else int(z["charge"]) + extra
+    total = subtotal + delivery
+    first = next(iter(zones)) == zone
+    advance, terms = catalog.advance_for(db, z, total, delivery, first)
     return {
         "items": lines,
         "subtotal": subtotal,
         "delivery_charge": delivery,
-        "total": subtotal + delivery,
+        "total": total,
         "delivery_zone": zone,
-        "advance_needed": 0 if zone == "dhaka" else delivery,
-        "payment_terms": "Full cash on delivery." if zone == "dhaka" or delivery == 0
-        else f"Pay the {delivery} Tk delivery charge in advance by bKash/Nagad (01700-000000), rest cash on delivery.",
+        "delivery_days": z.get("days"),
+        "advance_needed": advance,
+        "payment_terms": terms,
     }
 
 
@@ -193,8 +238,7 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
             payment_method=args.get("payment_method", "cod"), note=args.get("note"), status="pending",
         )
         for it in q["items"]:
-            p = db.scalar(select(Product).where(Product.sku == it["sku"]))
-            p.stock -= it["qty"]
+            catalog.adjust_stock(db, it["sku"], -it["qty"])
         cust.name = cust.name or order.customer_name
         cust.phone, cust.address = phone, order.address
         db.add(order)
@@ -205,7 +249,7 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
         orders = db.scalars(select(Order).where(Order.customer_id == cust.id).order_by(Order.id.desc()).limit(5)).all()
         return {"orders": [{
             "code": o.code, "status": o.status, "total": o.total, "created": o.created_at.strftime("%d %b %Y"),
-            "items": [f"{i['qty']} x {i['name']} ({i['color']})" for i in o.items],
+            "items": [f"{i['qty']} x {i['name']} ({i.get('variant') or i.get('color')})" for i in o.items],
         } for o in orders]}
 
     if name == "cancel_order":
@@ -216,9 +260,7 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
             raise ToolError(f"Order is already {o.status}; it can't be cancelled here. Hand over to a human.")
         o.status = "cancelled"
         for it in o.items:
-            p = db.scalar(select(Product).where(Product.sku == it["sku"]))
-            if p:
-                p.stock += it["qty"]
+            catalog.adjust_stock(db, it["sku"], it["qty"])
         return {"order_code": o.code, "status": "cancelled"}
 
     if name == "save_customer_info":

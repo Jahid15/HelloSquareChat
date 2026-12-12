@@ -35,6 +35,16 @@ class Settings(BaseSettings):
     # "mock" answers without calling Claude: for load tests and offline demos.
     llm_mode: str = "claude"
 
+    # Knowledge-base builder
+    advisor_model: str = "claude-opus-5-5"   # the "experienced shop owner" reviewer: quality matters, few calls
+    advisor_effort: str = "medium"
+    advisor_web_search: bool = True          # let the advisor look up current Bangladeshi market practice
+    media_model: str | None = None           # labels photos and cleans transcripts; default = claude_model
+    media_ai: bool = True                    # False: only local checks (no Claude calls) for uploads
+    # Speech-to-text for uploaded videos / voice notes. Default: the local Bengali Whisper script if present.
+    transcribe_script: str | None = None
+    ffmpeg: str = "ffmpeg"
+
     # Retrieval thresholds
     image_match_threshold: float = 0.80  # cosine similarity to call an image a confident match
     text_top_k: int = 4

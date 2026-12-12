@@ -104,10 +104,16 @@ Priority: **M** = must (MVP), **S** = should, **C** = could (future).
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
 | FR-50 | Knowledge base of 5 products (images, videos, descriptions, prices), policies and FAQ | M | Done (demo data, placeholder pictures) |
-| FR-51 | Extract key frames from product videos (OpenCV; FFmpeg optional) | M | Done |
+| FR-51 | Extract key frames from product videos (ffmpeg; OpenCV fallback) on upload | M | Done |
 | FR-52 | Image embeddings (OpenCLIP), text embeddings (Sentence Transformers), FAISS search | M | Done |
 | FR-53 | Retrieval evaluation on a custom dataset (Bangla, Banglish, English, images) | M | Done |
-| FR-54 | Response-quality evaluation of AI answers | M | Planned (needs API key; method in REPORT.md) |
+| FR-54 | Response-quality evaluation of AI answers | M | Planned (method in REPORT.md) |
+| FR-55 | Dashboard form for all shop knowledge (12 policy sections, products) with required / recommended fields, completeness checklist and custom fields | M | Done |
+| FR-56 | Products with option dimensions (colour, size…) and generated variants, each with SKU, price, stock and its own media | M | Done |
+| FR-57 | Upload photos, videos, audio and documents per variant; check quality, label, sort into product/variant folders | M | Done |
+| FR-58 | Transcribe speech in videos / voice notes (Bangla) and fact-check it against the catalogue | S | Done (local PC with GPU; typed transcript on the server) |
+| FR-59 | Advisor that asks the questions an experienced Bangladeshi seller would (e.g. pre-orders) and reviews data for gaps, loopholes and contradictions, with best practice and ready-to-apply wording | S | Done |
+| FR-60 | Rebuild the vector database from the dashboard, with "knowledge changed" warning and no downtime | M | Done |
 
 ## 5. Non-functional requirements
 
@@ -204,6 +210,8 @@ delivered*. A cancel returns the stock.
 | FR-4 | `api/routes.py` `/api/chat`, `frontend/src/pages/TestChat.tsx` | `test_web_chat_text_and_image` |
 | FR-8, FR-52 | `rag/embeddings.py`, `rag/index.py`, `rag/retriever.py` | `eval/evaluate_retrieval.py` (image), `test_web_chat_text_and_image` |
 | FR-6, FR-7, FR-53 | `rag/knowledge.py`, `rag/retriever.py` | `eval/evaluate_retrieval.py` (text) |
+| FR-55–FR-57, FR-60 | `kb/schema.py`, `kb/catalog.py`, `kb/media.py`, `kb/storage.py`, `kb/build.py`, `kb/routes.py`, `frontend/src/pages/Knowledge.tsx` | `tests/test_kb.py`, screenshots |
+| FR-58, FR-59 | `kb/media.py`, `kb/questions.py`, `kb/advisor.py` | live run in `docs/REPORT.md` §5, `test_product_variants_media_and_questions` |
 | FR-20–FR-26 | `llm/tools.py` | `tests/test_tools.py` |
 | FR-30–FR-32 | `llm/tools.py` handover, `services/chat.py`, dashboard Inbox | `test_handover_sets_human_mode`, `test_dashboard_reply_and_mode` |
 | FR-34 | `services/chat.py` exception path | code review (manual test with an invalid key) |

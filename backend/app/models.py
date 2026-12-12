@@ -10,23 +10,6 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class Product(Base):
-    __tablename__ = "products"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    sku: Mapped[str] = mapped_column(String(32), unique=True, index=True)
-    name: Mapped[str] = mapped_column(String(200))
-    name_bn: Mapped[str | None] = mapped_column(String(200))
-    category: Mapped[str | None] = mapped_column(String(64))
-    price: Mapped[int] = mapped_column(Integer)
-    regular_price: Mapped[int | None] = mapped_column(Integer)
-    stock: Mapped[int] = mapped_column(Integer, default=0)
-    colors: Mapped[list] = mapped_column(JSON, default=list)
-    warranty: Mapped[str | None] = mapped_column(String(200))
-    specs: Mapped[dict] = mapped_column(JSON, default=dict)
-    description: Mapped[str | None] = mapped_column(Text)
-    image: Mapped[str | None] = mapped_column(String(300))  # public URL path of the main image
-
-
 class Customer(Base):
     __tablename__ = "customers"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -77,11 +60,11 @@ class Order(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(20), unique=True, index=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
-    items: Mapped[list] = mapped_column(JSON)  # [{sku, name, color, qty, unit_price}]
+    items: Mapped[list] = mapped_column(JSON)  # [{sku (variant), product_code, name, variant, qty, unit_price}]
     subtotal: Mapped[int] = mapped_column(Integer)
     delivery_charge: Mapped[int] = mapped_column(Integer)
     total: Mapped[int] = mapped_column(Integer)
-    delivery_zone: Mapped[str] = mapped_column(String(20))  # dhaka | dhaka_sub | outside
+    delivery_zone: Mapped[str] = mapped_column(String(60))  # zone id from the Delivery section
     customer_name: Mapped[str] = mapped_column(String(120))
     phone: Mapped[str] = mapped_column(String(20))
     address: Mapped[str] = mapped_column(Text)

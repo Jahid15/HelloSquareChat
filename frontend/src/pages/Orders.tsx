@@ -37,7 +37,7 @@ export default function Orders() {
                   {o.customer_name}<div className="muted small">{o.phone}</div>
                   <div className="muted small addr">{o.address}</div>
                 </td>
-                <td data-label="Items">{o.items.map((i, k) => <div key={k}>{i.qty}× {i.name} <span className="muted">({i.color})</span></div>)}</td>
+                <td data-label="Items">{o.items.map((i, k) => <div key={k}>{i.qty}× {i.name} <span className="muted">({i.variant ?? i.color})</span></div>)}</td>
                 <td data-label="Total">
                   <strong>{taka(o.total)}</strong>
                   <div className="muted small">incl. delivery {taka(o.delivery_charge)} · {o.delivery_zone.replace("_", " ")}</div>

@@ -18,7 +18,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.config import REPO_DIR, get_settings  # noqa: E402
 from app.rag.index import search_image, search_text  # noqa: E402
-from app.rag.knowledge import IMAGE_EXT  # noqa: E402
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 from app.rag.retriever import retrieve  # noqa: E402
 
 

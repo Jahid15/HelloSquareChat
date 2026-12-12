@@ -10,7 +10,8 @@ from starlette.concurrency import run_in_threadpool
 from ..channels.meta import send_to_customer
 from ..config import get_settings
 from ..db import SessionLocal, get_db
-from ..models import ORDER_STATUSES, Conversation, Customer, FollowUp, Message, Order, Product
+from ..kb import catalog
+from ..models import ORDER_STATUSES, Conversation, Customer, FollowUp, Message, Order
 from ..rag.index import indexes_ready
 from ..services.chat import Incoming, agent_reply, handle_incoming
 
@@ -223,34 +224,10 @@ def update_order(oid: int, body: OrderStatusIn, db: Session = Depends(get_db)):
         raise HTTPException(400, f"status must be one of {ORDER_STATUSES}")
     if body.status == "cancelled" and o.status != "cancelled":
         for it in o.items:
-            p = db.scalar(select(Product).where(Product.sku == it["sku"]))
-            if p:
-                p.stock += it["qty"]
+            catalog.adjust_stock(db, it["sku"], it["qty"])
     o.status = body.status
     db.commit()
     return _order_out(o)
-
-
-@admin.get("/products")
-def products(db: Session = Depends(get_db)):
-    return [{"id": p.id, "sku": p.sku, "name": p.name, "name_bn": p.name_bn, "price": p.price,
-             "regular_price": p.regular_price, "stock": p.stock, "colors": p.colors, "image": p.image,
-             "category": p.category, "warranty": p.warranty}
-            for p in db.scalars(select(Product).order_by(Product.id)).all()]
-
-
-class ProductIn(BaseModel):
-    price: int | None = None
-    stock: int | None = None
-
-
-@admin.patch("/products/{pid}")
-def update_product(pid: int, body: ProductIn, db: Session = Depends(get_db)):
-    p = db.get(Product, pid) or _404()
-    for k, v in body.model_dump(exclude_none=True).items():
-        setattr(p, k, v)
-    db.commit()
-    return {"ok": True}
 
 
 class FollowUpIn(BaseModel):

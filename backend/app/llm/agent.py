@@ -5,17 +5,16 @@ import json
 import logging
 import time
 from dataclasses import dataclass, field
-from functools import lru_cache
 
-import anthropic
 from PIL import Image
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import Conversation, Message
 from ..rag.retriever import Retrieval
+from .claude import client, fallback_kwargs
 from .prompts import system_prompt
-from .tools import TOOLS, ToolError, run_tool
+from .tools import ToolError, run_tool, tool_specs
 
 log = logging.getLogger(__name__)
 MAX_TOOL_ROUNDS = 6
@@ -30,15 +29,8 @@ class AgentResult:
     handed_over: bool = False
 
 
-@lru_cache
-def _client() -> anthropic.Anthropic:
-    key = get_settings().anthropic_api_key
-    return anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
-
-
-@lru_cache
 def _system() -> str:
-    return system_prompt()
+    return system_prompt()  # rebuilt only when the knowledge base changes
 
 
 def image_block(img: Image.Image) -> dict:
@@ -103,14 +95,14 @@ def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image 
 
     result = AgentResult(text="")
     usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
-    extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if s.claude_fallbacks else {}
+    extra = fallback_kwargs(s.claude_model)
 
     for _ in range(MAX_TOOL_ROUNDS):
-        resp = _client().beta.messages.create(
+        resp = client().beta.messages.create(
             model=s.claude_model,
             max_tokens=4000,
             system=_system(),
-            tools=TOOLS,
+            tools=tool_specs(),
             messages=messages,
             output_config={"effort": s.claude_effort},
             cache_control={"type": "ephemeral"},

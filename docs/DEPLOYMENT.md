@@ -80,7 +80,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs -f backend
 ```
 
-On first start the backend builds the FAISS indexes from `data/shop` (a few seconds with ONNX).
+On first start the backend imports the demo shop into the knowledge base and builds the FAISS indexes (a few seconds with ONNX). After that, use *Knowledge → Build vector database* in the dashboard. Speech-to-text (Whisper) does not run on the 1 GB server: transcribe videos on the local PC or type the transcript in the dashboard.
 Then open `https://<DOMAIN>` (dashboard) and `https://<DOMAIN>/chat` (test chat), and check
 `https://<DOMAIN>/api/health`.
 

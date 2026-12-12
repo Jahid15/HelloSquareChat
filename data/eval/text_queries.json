@@ -1,32 +1,232 @@
 [
-  {"q": "earbuds er dam koto?", "lang": "banglish", "expect": ["product-GG-EB01"]},
-  {"q": "ইয়ারবাডের দাম কত?", "lang": "bangla", "expect": ["product-GG-EB01"]},
-  {"q": "How much is the wireless earphone?", "lang": "english", "expect": ["product-GG-EB01"]},
-  {"q": "smart watch e ki call kora jay?", "lang": "banglish", "expect": ["product-GG-SW02", "faq-8"]},
-  {"q": "ঘড়ি দিয়ে কি কথা বলা যায়?", "lang": "bangla", "expect": ["product-GG-SW02", "faq-8"]},
-  {"q": "Can I swim wearing the watch?", "lang": "english", "expect": ["faq-9", "product-GG-SW02"]},
-  {"q": "power bank diye koybar phone charge hobe?", "lang": "banglish", "expect": ["faq-10", "product-GG-PB03"]},
-  {"q": "পাওয়ার ব্যাংক দিয়ে ল্যাপটপ চার্জ হবে?", "lang": "bangla", "expect": ["faq-11", "product-GG-PB03"]},
-  {"q": "load shedding e fan koto ghonta cholbe?", "lang": "banglish", "expect": ["faq-12", "product-GG-FN04"]},
-  {"q": "চার্জার ফ্যান কত ঘণ্টা চলে?", "lang": "bangla", "expect": ["faq-12", "product-GG-FN04"]},
-  {"q": "Does the speaker have FM radio?", "lang": "english", "expect": ["faq-14", "product-GG-SP05"]},
-  {"q": "speaker e memory card chole?", "lang": "banglish", "expect": ["product-GG-SP05", "faq-14"]},
-  {"q": "delivery charge koto dhakar baire?", "lang": "banglish", "expect": ["policy-0"]},
-  {"q": "ঢাকার বাইরে ডেলিভারি চার্জ কত?", "lang": "bangla", "expect": ["policy-0"]},
-  {"q": "How long does delivery take to Chittagong?", "lang": "english", "expect": ["policy-0", "faq-4"]},
-  {"q": "bkash e payment kora jabe?", "lang": "banglish", "expect": ["policy-1", "faq-15"]},
-  {"q": "ক্যাশ অন ডেলিভারি আছে?", "lang": "bangla", "expect": ["policy-1"]},
-  {"q": "Why do I have to pay delivery charge in advance?", "lang": "english", "expect": ["faq-6", "policy-1"]},
-  {"q": "product kharap hole ki ferot dite parbo?", "lang": "banglish", "expect": ["policy-2", "faq-17"]},
-  {"q": "নষ্ট প্রোডাক্ট পেলে কি করব?", "lang": "bangla", "expect": ["faq-17", "policy-2"]},
-  {"q": "What is the warranty on the power bank?", "lang": "english", "expect": ["product-GG-PB03", "policy-3"]},
-  {"q": "order cancel korte chai", "lang": "banglish", "expect": ["faq-18", "policy-4"]},
-  {"q": "How do I place an order?", "lang": "english", "expect": ["faq-2", "policy-4"]},
-  {"q": "অর্ডার করব কিভাবে?", "lang": "bangla", "expect": ["faq-2", "policy-4"]},
-  {"q": "apnader shop kothay?", "lang": "banglish", "expect": ["shop-info", "policy-5"]},
-  {"q": "Are your products original?", "lang": "english", "expect": ["faq-0"]},
-  {"q": "দাম কি কম হবে?", "lang": "bangla", "expect": ["faq-1"]},
-  {"q": "EMI facility ache?", "lang": "banglish", "expect": ["faq-16"]},
-  {"q": "I want 20 pieces for my shop, wholesale price?", "lang": "english", "expect": ["policy-6", "faq-19"]},
-  {"q": "product haate niye dekhe taka dite parbo?", "lang": "banglish", "expect": ["faq-3", "policy-2"]}
+ {
+  "q": "earbuds er dam koto?",
+  "lang": "banglish",
+  "expect": [
+   "product-GG-EB01"
+  ]
+ },
+ {
+  "q": "ইয়ারবাডের দাম কত?",
+  "lang": "bangla",
+  "expect": [
+   "product-GG-EB01"
+  ]
+ },
+ {
+  "q": "How much is the wireless earphone?",
+  "lang": "english",
+  "expect": [
+   "product-GG-EB01"
+  ]
+ },
+ {
+  "q": "smart watch e ki call kora jay?",
+  "lang": "banglish",
+  "expect": [
+   "product-GG-SW02",
+   "faq-8"
+  ]
+ },
+ {
+  "q": "ঘড়ি দিয়ে কি কথা বলা যায়?",
+  "lang": "bangla",
+  "expect": [
+   "product-GG-SW02",
+   "faq-8"
+  ]
+ },
+ {
+  "q": "Can I swim wearing the watch?",
+  "lang": "english",
+  "expect": [
+   "faq-9",
+   "product-GG-SW02"
+  ]
+ },
+ {
+  "q": "power bank diye koybar phone charge hobe?",
+  "lang": "banglish",
+  "expect": [
+   "faq-10",
+   "product-GG-PB03"
+  ]
+ },
+ {
+  "q": "পাওয়ার ব্যাংক দিয়ে ল্যাপটপ চার্জ হবে?",
+  "lang": "bangla",
+  "expect": [
+   "faq-11",
+   "product-GG-PB03"
+  ]
+ },
+ {
+  "q": "load shedding e fan koto ghonta cholbe?",
+  "lang": "banglish",
+  "expect": [
+   "faq-12",
+   "product-GG-FN04"
+  ]
+ },
+ {
+  "q": "চার্জার ফ্যান কত ঘণ্টা চলে?",
+  "lang": "bangla",
+  "expect": [
+   "faq-12",
+   "product-GG-FN04"
+  ]
+ },
+ {
+  "q": "Does the speaker have FM radio?",
+  "lang": "english",
+  "expect": [
+   "faq-14",
+   "product-GG-SP05"
+  ]
+ },
+ {
+  "q": "speaker e memory card chole?",
+  "lang": "banglish",
+  "expect": [
+   "product-GG-SP05",
+   "faq-14"
+  ]
+ },
+ {
+  "q": "delivery charge koto dhakar baire?",
+  "lang": "banglish",
+  "expect": [
+   "section-delivery"
+  ]
+ },
+ {
+  "q": "ঢাকার বাইরে ডেলিভারি চার্জ কত?",
+  "lang": "bangla",
+  "expect": [
+   "section-delivery"
+  ]
+ },
+ {
+  "q": "How long does delivery take to Chittagong?",
+  "lang": "english",
+  "expect": [
+   "section-delivery",
+   "faq-4"
+  ]
+ },
+ {
+  "q": "bkash e payment kora jabe?",
+  "lang": "banglish",
+  "expect": [
+   "section-payment",
+   "faq-15"
+  ]
+ },
+ {
+  "q": "ক্যাশ অন ডেলিভারি আছে?",
+  "lang": "bangla",
+  "expect": [
+   "section-payment"
+  ]
+ },
+ {
+  "q": "Why do I have to pay delivery charge in advance?",
+  "lang": "english",
+  "expect": [
+   "faq-6",
+   "section-payment"
+  ]
+ },
+ {
+  "q": "product kharap hole ki ferot dite parbo?",
+  "lang": "banglish",
+  "expect": [
+   "section-returns",
+   "faq-17"
+  ]
+ },
+ {
+  "q": "নষ্ট প্রোডাক্ট পেলে কি করব?",
+  "lang": "bangla",
+  "expect": [
+   "faq-17",
+   "section-returns"
+  ]
+ },
+ {
+  "q": "What is the warranty on the power bank?",
+  "lang": "english",
+  "expect": [
+   "product-GG-PB03",
+   "section-warranty"
+  ]
+ },
+ {
+  "q": "order cancel korte chai",
+  "lang": "banglish",
+  "expect": [
+   "faq-18",
+   "section-order_process"
+  ]
+ },
+ {
+  "q": "How do I place an order?",
+  "lang": "english",
+  "expect": [
+   "faq-2",
+   "section-order_process"
+  ]
+ },
+ {
+  "q": "অর্ডার করব কিভাবে?",
+  "lang": "bangla",
+  "expect": [
+   "faq-2",
+   "section-order_process"
+  ]
+ },
+ {
+  "q": "apnader shop kothay?",
+  "lang": "banglish",
+  "expect": [
+   "section-shop"
+  ]
+ },
+ {
+  "q": "Are your products original?",
+  "lang": "english",
+  "expect": [
+   "faq-0"
+  ]
+ },
+ {
+  "q": "দাম কি কম হবে?",
+  "lang": "bangla",
+  "expect": [
+   "faq-1"
+  ]
+ },
+ {
+  "q": "EMI facility ache?",
+  "lang": "banglish",
+  "expect": [
+   "faq-16"
+  ]
+ },
+ {
+  "q": "I want 20 pieces for my shop, wholesale price?",
+  "lang": "english",
+  "expect": [
+   "section-wholesale",
+   "faq-19"
+  ]
+ },
+ {
+  "q": "product haate niye dekhe taka dite parbo?",
+  "lang": "banglish",
+  "expect": [
+   "faq-3",
+   "section-returns"
+  ]
+ }
 ]

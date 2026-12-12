@@ -148,7 +148,7 @@ python -m scripts.build_index                  # builds data/index/onnx/
 
 ```bash
 cd backend
-python -m pytest -q                            # 23 tests: order maths, validation, webhooks, handover, API
+python -m pytest -q                            # 28 tests: order maths, validation, webhooks, handover, API, knowledge base
 python -m eval.evaluate_retrieval              # retrieval accuracy (Bangla / Banglish / English, images)
 ```
 
@@ -176,32 +176,54 @@ One Meta app serves both channels. Webhook URLs:
 The verify token is `META_VERIFY_TOKEN` from `.env`. Meta requires HTTPS, so for local testing use
 a tunnel (Cloudflare Tunnel or ngrok). Step-by-step: [docs/META_SETUP.md](docs/META_SETUP.md).
 
-## Add real product photos and videos
+## Knowledge base builder (dashboard → Knowledge)
 
-1. Put photos and videos in `data/shop/media/<SKU>/` (e.g. `data/shop/media/GG-FN04/fan_front.jpg`,
-   `fan_demo.mp4`). Different angles, backgrounds and lighting help.
-2. Extract frames from the videos: `python -m scripts.extract_frames` (OpenCV, drops blurry and
-   duplicate frames; `--ffmpeg` for scene-change detection).
-3. Put **different** pictures (e.g. phone screenshots of the shop's Facebook posts) in
-   `data/eval/images/<SKU>/` as the test set.
-4. Delete the `placeholder_*` pictures, rebuild the index, and re-run the evaluation. It prints the
-   best similarity threshold; set `IMAGE_MATCH_THRESHOLD` to it.
+Everything the bot knows is entered and checked in the dashboard, not in files:
 
-Product text (names, prices, specs, aliases) lives in `data/shop/products.json`; policies and FAQ in
-`data/shop/policies.md` and `data/shop/faq.md`. Rebuild the index after editing them.
+- **Checklist.** 12 policy sections (shop profile, delivery zones and charges, payment and COD /
+  advance rules, order process, returns, refunds, cancellation, warranty, offers, wholesale, bot
+  behaviour, FAQ) and every product, each with a completeness score. Required and recommended
+  fields are marked; missing ones are listed and clickable. Every section and product has
+  **custom fields** and notes for anything the form doesn't cover.
+- **Products with variants.** Add options (Color, Size…) and press *Generate variants*: every
+  combination gets its own SKU, price, regular price, stock and photos. The bot orders by variant SKU.
+- **Photos, videos, voice notes, documents** per variant (or shared). Each upload is checked in the
+  background: resolution, blur, brightness, duplicates, "looks like another product" (CLIP);
+  Claude labels photos (front / back / in-hand / packaging…), checks the colour matches the
+  variant, and writes a caption. Videos give 8 key frames (ffmpeg) for image search, and speech is
+  transcribed with Whisper large-v3 (Bangla) when installed; Claude cleans the transcript and flags
+  claims that contradict the catalogue (e.g. "750 Tk" in a video when the price is 990).
+  Files are renamed after their label and sorted into
+  `data/catalog/products/<CODE>-<name>/<variant>/{images,videos,audio,docs}/` with a JSON sidecar.
+- **Advisor panel.** Built-in questions an experienced Bangladeshi online seller would ask
+  ("Should you take pre-orders for this product?", "Who pays the courier when a parcel is
+  refused?"…). Answers become knowledge for the bot. *Ask the advisor* runs Claude Opus 5.5 as a
+  seasoned f-commerce owner: it reads the section or product with the rest of the shop and returns
+  findings (critical / important / suggestion / question) with a ready-to-apply value and common
+  practice. It may search the web and must cite a page before naming another company or a number.
+  A whole-shop review looks for contradictions between sections.
+- **Build vector database.** One button rebuilds the FAISS indexes from the knowledge base; the
+  page shows when knowledge changed since the last build. The bot keeps answering from the old
+  index while a build runs.
+
+On first start the demo shop (`data/shop/*`) is imported, with some refund and pre-order details
+left empty on purpose so the checklist and advisor have something to show.
+`python -m scripts.build_index` does the same build from the command line.
 
 ## Evaluation results
 
 Current results use a 30-question custom test set (9 Bangla, 12 Banglish, 9 English) and the
-placeholder product pictures. Full method and discussion: [docs/REPORT.md](docs/REPORT.md).
+placeholder product pictures, on the knowledge base built in the dashboard. Full method and
+discussion: [docs/REPORT.md](docs/REPORT.md).
 
 | Text retrieval (k=4) | Hit@1 | Hit@4 | MRR | Context recall* |
 |---|---|---|---|---|
-| PyTorch fp32 | 0.633 | 0.900 | 0.750 | 0.900 |
-| ONNX int8 (server) | 0.533 | 0.867 | 0.683 | 0.900 |
+| PyTorch fp32 | 0.667 | 0.800 | 0.725 | 1.000 |
+| ONNX int8 (server) | 0.667 | 0.767 | 0.717 | 1.000 |
 
-\* Context recall: the final context sent to Claude (vector search + keyword boost) contains a
-correct chunk.
+\* Context recall: the final context sent to Claude (vector search + product and policy keyword
+boost) contains a correct chunk. The policy keywords were written after looking at this test set,
+so context recall is optimistic until it is re-measured on new questions.
 
 | Image retrieval (placeholder pictures, 20 test images) | Top-1 | Top-3 |
 |---|---|---|
@@ -219,16 +241,18 @@ backend/
     main.py              FastAPI app, startup (DB, seed, model warm-up)
     config.py            settings from environment / .env
     models.py db.py      database tables and connection
+    kb/                  knowledge base builder: schema, variants, uploads + checks, advisor, build
     rag/                 knowledge chunks, embeddings (torch + ONNX), FAISS indexes, retriever
     llm/                 Claude agent loop, system prompt, tools (orders, handover)
     channels/meta.py     Messenger + WhatsApp webhooks and Send API
     services/chat.py     one entry point for every channel
     api/routes.py        web chat + dashboard API
-  scripts/               build_index, extract_frames, export_onnx, make_placeholder_media
+  scripts/               build_index, export_onnx, make_placeholder_media
   eval/                  retrieval evaluation
   tests/                 pytest suite
 frontend/                React dashboard + customer test chat
-data/shop/               products.json, policies.md, faq.md, media/<SKU>/
+data/shop/               demo shop imported on first start (products.json, policies.md, faq.md, media/)
+data/catalog/            uploaded files sorted per product / variant (created by the app)
 data/eval/               text_queries.json, images/<SKU>/
 loadtest/locustfile.py   load test
 docs/                    requirements, report, load test, deployment, Meta setup

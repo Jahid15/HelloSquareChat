@@ -47,7 +47,7 @@ The AI did not only write code; it ran it and measured it. Problems found this w
 
 | Check | Result |
 |---|---|
-| 23 automated tests (pytest) | All pass |
+| 28 automated tests (pytest) | All pass |
 | Retrieval evaluation on the custom test set | Exposed weak Bangla-script retrieval (Hit@4 0.78) → documented, keyword boost added, improvements planned |
 | Memory measurement for the 1 GB server | PyTorch version used 1.26 GB → switched to int8 ONNX (669 MB) → found the tokenizer alone used 264 MB → replaced with SentencePiece (436 MB total), with token ids verified identical |
 | Screenshots of every page at desktop and phone size | Found a blank customer-chat page (a React effect returned a Promise in new browsers) and a stray "0" in chat bubbles → both fixed |
@@ -69,6 +69,9 @@ The AI did not only write code; it ran it and measured it. Problems found this w
 | Answer generation | Claude Opus 5.5 (Anthropic API) | Writes replies in Bangla / English / Banglish, decides when to quote, order or hand over | Anthropic's API |
 | Product recognition | OpenCLIP ViT-B-32 (LAION-2B) | Turns customer pictures and product photos into vectors for similarity search | Our server (int8 ONNX) |
 | Text retrieval | paraphrase-multilingual-MiniLM-L12-v2 | Finds the right product, policy and FAQ chunks for a question | Our server (int8 ONNX) |
+| Knowledge-base advisor | Claude Opus 5.5 (optional web search) | Reviews what the owner typed as an experienced Bangladeshi online seller: gaps, loopholes, contradictions, questions, suggested wording | Anthropic's API; only when the owner presses *Ask the advisor* |
+| Upload checks | Claude (chat model, Haiku 5.5 in this setup) | Labels product photos, checks colour vs variant, cleans transcripts, flags claims that contradict the catalogue | Anthropic's API, in a background worker |
+| Speech-to-text | Whisper large-v3 (faster-whisper, int8) | Transcribes Bangla speech in uploaded product videos and voice notes | Local PC GPU only |
 
 ### Safeguards
 
@@ -83,6 +86,9 @@ The AI did not only write code; it ran it and measured it. Problems found this w
   act on the current customer's own data.
 - **Failure handling:** if the AI is unavailable or declines, the customer gets a polite message
   and the chat is flagged for a human.
+- **Advisor is advisory:** its findings are suggestions the owner can apply, edit or dismiss;
+  nothing it says reaches customers until the owner saves it into the knowledge base. It must cite
+  a web page before naming another company's policy or a statistic.
 - **Transparency to customers:** the shop should state on its Page that replies may come from an
   AI assistant. *(Recommended before going live.)*
 
@@ -90,5 +96,6 @@ The AI did not only write code; it ran it and measured it. Problems found this w
 
 For each reply, the customer's message, recent conversation history, picture (if any), the
 retrieved shop information and the known profile fields (name, phone, address) are sent to the
-Anthropic API. No other customers' data is sent. API keys are kept in environment variables and
+Anthropic API. No other customers' data is sent. For the knowledge-base advisor and upload
+checks, the shop's own policies, product data, product photos / frames and transcripts are sent. API keys are kept in environment variables and
 never committed to git.

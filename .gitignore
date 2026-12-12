@@ -25,3 +25,4 @@ data/shop/frames/
 *.db-shm
 *.db-wal
 *.log
+data/catalog/

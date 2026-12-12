@@ -65,7 +65,7 @@ export interface ConvSummary {
   customer: { id: number; name: string | null; channel: Channel; external_id: string; phone: string | null };
 }
 
-export interface OrderItem { sku: string; name: string; color: string; qty: number; unit_price: number }
+export interface OrderItem { sku: string; name: string; variant?: string; color?: string; qty: number; unit_price: number }
 
 export interface Order {
   id: number;

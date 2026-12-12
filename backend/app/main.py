@@ -10,7 +10,9 @@ from .api.routes import admin, router as api_router
 from .channels.meta import router as meta_router
 from .config import get_settings
 from .db import init_db
-from .seed import seed_products
+from .kb import media as kb_media
+from .kb.routes import kb as kb_router
+from .kb.seed import seed_kb
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("app")
@@ -18,7 +20,28 @@ settings = get_settings()
 
 
 def _warm_up() -> None:
-    """Load the embedding models in the background so the first customer doesn't wait."""
+    """Load the embedding models in the background so the first customer doesn't wait.
+    First run: wait for the seeded demo photos to be checked, then build the vector database."""
+    import time
+
+    from .kb.build import build
+    from .rag.index import indexes_ready
+    if not all(indexes_ready().values()):
+        from sqlalchemy import func, select
+
+        from .db import SessionLocal
+        from .kb.models import KbMedia
+        for _ in range(600):
+            with SessionLocal() as db:
+                waiting = db.scalar(select(func.count()).select_from(KbMedia)
+                                    .where(KbMedia.status.in_(("queued", "processing"))))
+            if not waiting:
+                break
+            time.sleep(1)
+        try:
+            log.info("no vector database yet: building it (%s)", build())
+        except Exception as e:
+            log.warning("first build failed: %s", e)
     try:
         from .rag.retriever import retrieve
         retrieve("dam koto?", None)
@@ -30,8 +53,9 @@ def _warm_up() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    seed_products()
+    seed_kb()
     settings.uploads_dir.mkdir(parents=True, exist_ok=True)
+    kb_media.start_worker()
     threading.Thread(target=_warm_up, daemon=True).start()
     yield
 
@@ -45,9 +69,10 @@ app.add_middleware(
 )
 app.include_router(api_router)
 app.include_router(admin)
+app.include_router(kb_router)
 app.include_router(meta_router)
 settings.data_dir.mkdir(parents=True, exist_ok=True)
-# /media/uploads/... = customer photos, /media/shop/media/... = product photos
+# /media/uploads/... = customer photos, /media/catalog/... = product files from the knowledge base
 app.mount("/media", StaticFiles(directory=settings.data_dir), name="media")
 
 

@@ -1,4 +1,4 @@
-"""FAISS indexes: build (offline, scripts/build_index.py) and search (at runtime)."""
+"""FAISS indexes: search at runtime. They are built by app/kb/build.py ("Build vector database")."""
 import json
 import logging
 import threading
@@ -6,12 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import faiss
-import numpy as np
 from PIL import Image
 
 from ..config import get_settings
 from .embeddings import image_embedder, text_embedder
-from .knowledge import build_chunks, load_shop, product_media
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +20,8 @@ class ImageMatch:
     name: str
     score: float      # best cosine similarity among this product's reference images
     best_ref: str     # which reference image matched best
+    variant_sku: str | None = None  # variant of the best photo (None = shared photo)
+    variant: str | None = None
 
 
 def _paths(kind: str) -> tuple[Path, Path]:
@@ -29,40 +29,6 @@ def _paths(kind: str) -> tuple[Path, Path]:
     s = get_settings()
     d = s.index_dir / s.embed_backend
     return d / f"{kind}.faiss", d / f"{kind}.json"
-
-
-def build_text_index() -> int:
-    chunks = build_chunks()
-    vecs = text_embedder().embed([c["text"] for c in chunks])
-    index = faiss.IndexFlatIP(vecs.shape[1])
-    index.add(vecs)
-    ip, mp = _paths("text")
-    ip.parent.mkdir(parents=True, exist_ok=True)
-    faiss.write_index(index, str(ip))
-    mp.write_text(json.dumps(chunks, ensure_ascii=False, indent=1), encoding="utf-8")
-    return len(chunks)
-
-
-def build_image_index() -> int:
-    entries, vecs = [], []
-    for p in load_shop()["products"]:
-        images, _ = product_media(p["sku"])
-        for path in images:
-            try:
-                vecs.append(image_embedder().embed([Image.open(path)])[0])
-            except Exception as e:  # unreadable file: skip it, keep building
-                log.warning("skip %s: %s", path, e)
-                continue
-            entries.append({"sku": p["sku"], "name": p["name"], "path": str(path.relative_to(get_settings().data_dir))})
-    if not entries:
-        raise RuntimeError("No product images found. Put images in data/shop/media/<SKU>/ or run extract_frames.py")
-    arr = np.stack(vecs).astype("float32")
-    index = faiss.IndexFlatIP(arr.shape[1])
-    index.add(arr)
-    ip, mp = _paths("image")
-    faiss.write_index(index, str(ip))
-    mp.write_text(json.dumps(entries, ensure_ascii=False, indent=1), encoding="utf-8")
-    return len(entries)
 
 
 class _Loaded:
@@ -89,15 +55,25 @@ def reload_indexes() -> None:
 
 
 def search_text(query: str, k: int) -> list[dict]:
+    """Top k chunks. The index holds several short passages per chunk; a chunk scores as its best passage."""
     idx = _get("text")
-    scores, ids = idx.index.search(text_embedder().embed([query]), k)
-    return [{**idx.meta[i], "score": round(float(s), 4)} for s, i in zip(scores[0], ids[0]) if i >= 0]
+    scores, ids = idx.index.search(text_embedder().embed([query]), min(k * 6, len(idx.meta)))
+    best: dict[str, dict] = {}
+    for s, i in zip(scores[0], ids[0]):
+        if i < 0:
+            continue
+        m = idx.meta[i]
+        if m["id"] not in best:
+            best[m["id"]] = {**{key: v for key, v in m.items() if key != "passage"}, "score": round(float(s), 4)}
+            if len(best) == k:
+                break
+    return list(best.values())
 
 
 def search_image(image: Image.Image, top_products: int = 3) -> list[ImageMatch]:
     """Nearest reference images, grouped per product (best score per product)."""
     idx = _get("image")
-    k = min(len(idx.meta), 30)
+    k = min(len(idx.meta), 60)
     scores, ids = idx.index.search(image_embedder().embed([image]), k)
     best: dict[str, ImageMatch] = {}
     for s, i in zip(scores[0], ids[0]):
@@ -105,7 +81,8 @@ def search_image(image: Image.Image, top_products: int = 3) -> list[ImageMatch]:
             continue
         m = idx.meta[i]
         if m["sku"] not in best or s > best[m["sku"]].score:
-            best[m["sku"]] = ImageMatch(m["sku"], m["name"], round(float(s), 4), m["path"])
+            best[m["sku"]] = ImageMatch(m["sku"], m["name"], round(float(s), 4), m["path"],
+                                        m.get("variant_sku"), m.get("variant"))
     return sorted(best.values(), key=lambda x: -x.score)[:top_products]
 
 
