@@ -158,7 +158,7 @@ async def _messenger_name(psid: str) -> str | None:
 
 def _handle(inc: Incoming):
     with SessionLocal() as db:
-        return handle_incoming(db, inc)
+        return handle_incoming(db, inc, wait=False)
 
 
 async def _download(url: str, headers: dict | None = None) -> bytes | None:
@@ -201,10 +201,8 @@ async def _process_messenger(event: dict) -> None:
 
     await messenger_typing(psid)
     name = await _messenger_name(psid)
-    out = await run_in_threadpool(_handle, Incoming("messenger", psid, text, image, name))
-    if out.text:
-        await messenger_send(psid, out.text)
-    await messenger_send_images(psid, out.images)
+    # Saved now; the reply is sent by the chat service after the customer stops typing (see services/chat.py)
+    await run_in_threadpool(_handle, Incoming("messenger", psid, text, image, name))
 
 
 @router.get("/messenger")
@@ -300,10 +298,7 @@ async def _process_whatsapp(m: dict, name: str | None) -> None:
         text = m["image"].get("caption")
     else:
         text = f"(customer sent a {m.get('type')} message that the bot cannot read)"
-    out = await run_in_threadpool(_handle, Incoming("whatsapp", wa_id, text, image, name))
-    if out.text:
-        await whatsapp_send(wa_id, out.text)
-    await whatsapp_send_images(wa_id, out.images)
+    await run_in_threadpool(_handle, Incoming("whatsapp", wa_id, text, image, name))
 
 
 @router.get("/whatsapp")

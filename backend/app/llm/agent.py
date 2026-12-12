@@ -57,12 +57,17 @@ def image_block(img: Image.Image) -> dict:
     return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image_jpeg(img)}}
 
 
-def _history(conv: Conversation, current_id: int, limit: int) -> tuple[list[dict], str]:
+def _history(conv: Conversation, current_id: int, limit: int, batch: set[int] | None = None) -> tuple[list[dict], str]:
     """Earlier messages as alternating user/assistant turns (text only).
 
     Returns (history, pending): pending is text of earlier customer messages that got no reply
     (e.g. sent while the bot was paused), merged into the current turn."""
-    msgs = [m for m in conv.messages if m.id < current_id and m.role in ("customer", "bot", "agent")][-limit:]
+    # Live reply: everything except the messages being answered (a bot reply saved while this burst
+    # was arriving has a higher id than them but came first). Replay: only what came before.
+    # Customer messages newer than this burst belong to the next reply.
+    keep = ((lambda m: m.id not in batch and (m.role != "customer" or m.id < current_id)) if batch
+            else (lambda m: m.id < current_id))
+    msgs = [m for m in conv.messages if keep(m) and m.role in ("customer", "bot", "agent")][-limit:]
     out: list[dict] = []
     for m in msgs:
         role = "user" if m.role == "customer" else "assistant"
@@ -90,14 +95,15 @@ def _profile(conv: Conversation) -> str:
     return f"Channel: {c.channel}. Known customer profile: {json.dumps(known, ensure_ascii=False) if known else 'nothing yet'}."
 
 
-def _prompt_step(tr: Trace, cfg: ChatConfig, system: str, history: list, user_text: str, has_image: bool,
+def _prompt_step(tr: Trace, cfg: ChatConfig, system: str, history: list, user_text: str, n_images: int,
                  context: str, placement: str, tools: list, params: dict) -> None:
     tr.add("prompt", "Prompt sent to the AI",
            f"{cfg.label} · instructions {len(system):,} chars · {len(history)} earlier messages · "
            f"{len(tools)} tools · context {placement.split(' (')[0]}",
            model=cfg.label, params=params, system_sha=hashlib.sha256(system.encode()).hexdigest()[:16],
            system=system, history=history,
-           user={"text": user_text, "image": "customer photo, resized to max 1024 px JPEG" if has_image else None},
+           user={"text": user_text, "image": (f"{n_images} customer photo{'s' if n_images > 1 else ''}, resized to max 1024 px JPEG"
+                                               if n_images else None)},
            context=context, context_placement=placement,
            tools=[{"name": t["name"], "description": t["description"]} for t in tools])
 
@@ -141,12 +147,19 @@ def _run_tools(tool_uses: list[tuple[str, str, dict]], db: Session, conv: Conver
     return out
 
 
-def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image | None, retrieval: Retrieval,
-              cfg: ChatConfig, trace: Trace | None = None, history_limit: int = 12) -> AgentResult:
+def run_agent(db: Session, conv: Conversation, msg: "Message | list[Message]", images: "list[Image.Image] | Image.Image | None",
+              retrieval: Retrieval, cfg: ChatConfig, trace: Trace | None = None, history_limit: int = 12,
+              replay: bool = False) -> AgentResult:
+    """msg = the customer message, or the burst of messages answered together (oldest first).
+    Earlier customer messages that never got a reply are merged into this turn too.
+    replay=True (model comparison): history is only what came before the first of these messages."""
     tr = trace or NullTrace()
+    image = [] if images is None else (images if isinstance(images, list) else [images])
+    msgs = msg if isinstance(msg, list) else [msg]
     t0 = time.perf_counter()
-    history, pending = _history(conv, msg.id, history_limit)
-    text = "\n".join(x for x in (pending, msg.text or "") if x).strip() or "(customer sent only a picture)"
+    history, pending = (_history(conv, msgs[0].id, history_limit) if replay
+                        else _history(conv, msgs[-1].id, history_limit, {m.id for m in msgs} if isinstance(msg, list) else None))
+    text = "\n".join(x for x in [pending, *(m.text or "" for m in msgs)] if x).strip() or "(customer sent only a picture)"
     context = f"{_profile(conv)}\n\n{retrieval.context() or 'No extra context retrieved.'}"
     run = _anthropic if cfg.kind == "anthropic" else _openai
     result = run(db, conv, history, text, image, context, cfg, tr)
@@ -160,11 +173,11 @@ def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image 
 
 # ---------------- Claude ----------------
 
-def _anthropic(db, conv, history, text, image, context, cfg: ChatConfig, tr: Trace) -> AgentResult:
+def _anthropic(db, conv, history, text, images, context, cfg: ChatConfig, tr: Trace) -> AgentResult:
     model = cfg.model
     system = system_prompt()
     tools = tool_specs()
-    content: list[dict] = ([image_block(image)] if image is not None else []) + [{"type": "text", "text": text}]
+    content: list[dict] = [image_block(i) for i in images[:4]] + [{"type": "text", "text": text}]
     if model.startswith(_SYSTEM_MSG):
         # Operator channel: context goes in a mid-conversation system message, apart from the customer's words
         messages = history + [{"role": "user", "content": content}, {"role": "system", "content": context}]
@@ -178,7 +191,7 @@ def _anthropic(db, conv, history, text, image, context, cfg: ChatConfig, tr: Tra
         params["output_config"] = {"effort": cfg.effort}
     if tr.verbose and not model.startswith(_NO_ADAPTIVE):
         params["thinking"] = {"type": "adaptive", "display": "summarized"}  # lab: show a summary of its reasoning
-    _prompt_step(tr, cfg, system, history, text, image is not None, context, placement, tools,
+    _prompt_step(tr, cfg, system, history, text, len(images[:4]), context, placement, tools,
                  {**params, "prompt_cache": "automatic (cache_control ephemeral)"})
 
     result = AgentResult(text="")
@@ -228,16 +241,15 @@ def _openai_tools(tools: list[dict]) -> list[dict]:
                                               "parameters": t["input_schema"]}} for t in tools]
 
 
-def _openai(db, conv, history, text, image, context, cfg: ChatConfig, tr: Trace) -> AgentResult:
+def _openai(db, conv, history, text, images, context, cfg: ChatConfig, tr: Trace) -> AgentResult:
     system = system_prompt()
     tools = tool_specs()
-    user: list[dict] = [{"type": "text", "text": text}]
-    if image is not None:
-        user.insert(0, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_jpeg(image)}"}})
+    user: list[dict] = [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_jpeg(i)}"}}
+                        for i in images[:4]] + [{"type": "text", "text": text}]
     messages: list[dict] = ([{"role": "system", "content": system}] + history
                             + [{"role": "system", "content": f"{CONTEXT_HEADER}\n{context}"}, {"role": "user", "content": user}])
     params = {"model": cfg.model, "max_tokens": 4000}
-    _prompt_step(tr, cfg, system, history, text, image is not None, context,
+    _prompt_step(tr, cfg, system, history, text, len(images[:4]), context,
                  "as a system message just before the customer's turn", tools, {**params, "base_url": cfg.base_url})
     headers = {"Authorization": f"Bearer {cfg.api_key}"} if cfg.api_key else {}
     result = AgentResult(text="")

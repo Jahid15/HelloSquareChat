@@ -61,6 +61,9 @@ async def lifespan(app: FastAPI):
         log.info("usage ledger: added %d old bot replies", n)
     settings.uploads_dir.mkdir(parents=True, exist_ok=True)
     kb_media.start_worker()
+    from .services.chat import recover_unanswered
+    if n := recover_unanswered():
+        log.info("answering %d chats left unanswered before the restart", n)
     threading.Thread(target=_warm_up, daemon=True).start()
     yield
 

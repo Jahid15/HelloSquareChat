@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-const api = process.env.VITE_PROXY_TARGET ?? "http://localhost:8000";
+// not localhost: on Windows that tries IPv6 first and stalls ~2 s per request
+const api = process.env.VITE_PROXY_TARGET ?? "http://127.0.0.1:8000";
 
 export default defineConfig({
   plugins: [react()],

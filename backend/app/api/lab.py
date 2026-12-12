@@ -14,7 +14,7 @@ from ..db import SessionLocal, get_db
 from ..llm import costs, runtime
 from ..llm.claude import client
 from ..models import Customer, Message, PromptText, ReplyTrace
-from ..services.chat import Incoming, handle_incoming, replay
+from ..services.chat import Incoming, busy, handle_incoming, replay
 from .routes import _msg_out, conversation_usage, require_admin
 
 router = APIRouter(prefix="/api/admin", tags=["lab"], dependencies=[Depends(require_admin)])
@@ -30,34 +30,35 @@ def _override(provider: str, model: str, effort: str) -> dict | None:
     return o or None
 
 
-def _lab_handle(inc: Incoming, override: dict | None):
+def _lab_handle(inc: Incoming, override: dict | None, wait: bool):
     with SessionLocal() as db:
-        return handle_incoming(db, inc, override)
+        return handle_incoming(db, inc, override, wait=wait)
 
 
 @router.post("/lab/chat")
 async def lab_chat(session_id: str = Form(...), text: str = Form(""), provider: str = Form(""), model: str = Form(""),
-                   effort: str = Form(""), image: UploadFile | None = File(None)):
+                   effort: str = Form(""), image: UploadFile | None = File(None), wait: bool = Form(True)):
     data = await image.read() if image and image.filename else None
     if data and len(data) > 8 * 1024 * 1024:
         raise HTTPException(413, "image too large (max 8 MB)")
     if not text.strip() and not data:
         raise HTTPException(400, "send text or an image")
     out = await run_in_threadpool(_lab_handle, Incoming("lab", session_id[:120], text.strip() or None, data, "Test lab"),
-                                  _override(provider, model, effort))
+                                  _override(provider, model, effort), wait)
     return {"reply": out.text, "message_id": out.message_id, "conversation_id": out.conversation_id,
-            "images": [f"/media/{x}" for x in out.images]}
+            "images": [f"/media/{x}" for x in out.images], "customer_message_id": out.customer_message_id,
+            "answers": out.answers}
 
 
 @router.get("/lab/{session_id}")
 def lab_history(session_id: str, db: Session = Depends(get_db)):
     cust = db.scalar(select(Customer).where(Customer.channel == "lab", Customer.external_id == session_id))
     if not cust or not cust.conversation:
-        return {"messages": [], "conversation_id": None, "usage": None}
+        return {"messages": [], "conversation_id": None, "usage": None, "typing": False}
     c = cust.conversation
     traced = set(db.scalars(select(ReplyTrace.message_id).where(ReplyTrace.conversation_id == c.id)))
     return {"messages": [{**_msg_out(m), "has_trace": m.id in traced} for m in c.messages if m.role != "system"],
-            "conversation_id": c.id, "mode": c.mode, "usage": conversation_usage(db, c.id)}
+            "conversation_id": c.id, "mode": c.mode, "usage": conversation_usage(db, c.id), "typing": busy(c.id)}
 
 
 @router.get("/traces/{message_id}")

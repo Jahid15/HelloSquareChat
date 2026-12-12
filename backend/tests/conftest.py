@@ -16,6 +16,8 @@ os.environ.update({
     "INDEX_DIR": str(_tmp / "data" / "index"),
     "MEDIA_AI": "false",
     "LLM_MODE": "mock",
+    "REPLY_QUIET_SECONDS": "0.4",
+    "REPLY_MAX_WAIT_SECONDS": "3",
     "EMBED_BACKEND": os.environ.get("EMBED_BACKEND", "onnx"),
     "UPLOADS_DIR": str(_tmp / "uploads"),
     "ADMIN_PASSWORD": "test-pass",

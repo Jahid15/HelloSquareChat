@@ -8,7 +8,7 @@ import ModelPicker from "../lab/ModelPicker";
 import TraceView, { TraceData } from "../lab/TraceView";
 
 interface LabMsg extends Msg { has_trace?: boolean }
-interface History { messages: LabMsg[]; conversation_id: number | null; mode?: string;
+interface History { messages: LabMsg[]; conversation_id: number | null; mode?: string; typing?: boolean;
   usage: { calls: number; replies: number; cost_usd: number; input: number; cache_read: number; cache_write: number; output: number } | null }
 interface CompareResult { config: ModelChoice & { label?: string }; reply: string; images: string[]; error: string | null;
   usage: { cost_usd: number; input: number; cache_read: number; cache_write: number; output: number; calls: number }; trace: TraceData | null }
@@ -26,9 +26,11 @@ export default function Lab() {
   const [hist, setHist] = useState<History | null>(null);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<LabMsg[]>([]); // sent, not yet saved by the server
+  const [inflight, setInflight] = useState(0);
   const [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
+  const lastBot = useRef<number | null>(null); // newest reply id seen; a newer one opens its breakdown
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const rate = settings?.usd_bdt ?? 126;
@@ -45,11 +47,25 @@ export default function Lab() {
   }, []);
   useEffect(() => { if (choice) localStorage.setItem(MODEL_KEY, JSON.stringify(choice)); }, [choice]);
 
-  async function load() {
-    setHist(await api<History>(`/api/admin/lab/${sid}`));
+  async function load(done?: number) {
+    const h = await api<History>(`/api/admin/lab/${sid}`);
+    const bots = h.messages.filter((m) => m.role === "bot");
+    const newest = bots.length ? bots[bots.length - 1] : null;
+    if (lastBot.current !== null && newest && newest.id > lastBot.current && newest.has_trace) {
+      setPanel((p) => (p?.type === "compare" ? p : { type: "trace", id: newest.id }));
+    }
+    lastBot.current = newest?.id ?? 0;
+    setHist(h);
+    if (done) setPending((p) => p.filter((m) => m.id !== done));
   }
-  useEffect(() => { load(); }, [sid]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [hist?.messages.length, busy]);
+  const typing = !!hist?.typing;
+  const live = inflight > 0 || typing;
+  useEffect(() => { lastBot.current = null; setPending([]); load().catch(() => {}); }, [sid]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(() => load().catch(() => {}), 800);
+    return () => clearInterval(t);
+  }, [sid, live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function send(e?: FormEvent, preset?: string) {
     e?.preventDefault();
@@ -62,19 +78,21 @@ export default function Lab() {
     fd.append("model", choice.model);
     fd.append("effort", choice.effort);
     if (file) fd.append("image", file);
-    setHist((h) => h && { ...h, messages: [...h.messages, { id: -Date.now(), role: "customer", text: body,
-      image: file ? URL.createObjectURL(file) : null, meta: {}, created_at: new Date().toISOString() }] });
+    fd.append("wait", "false"); // send as fast as you like: the server answers the whole burst once you pause
+    const tmp = -Date.now() - Math.random();
+    setPending((p) => [...p, { id: tmp, role: "customer", text: body,
+      image: file ? URL.createObjectURL(file) : null, meta: {}, created_at: new Date().toISOString() }]);
     setText(""); setFile(null);
     if (fileRef.current) fileRef.current.value = "";
-    setBusy(true); setError("");
+    setInflight((n) => n + 1); setError("");
     try {
-      const r = await api<{ message_id: number | null }>("/api/admin/lab/chat", { method: "POST", body: fd });
-      if (r.message_id) setPanel({ type: "trace", id: r.message_id });
+      await api("/api/admin/lab/chat", { method: "POST", body: fd });
+      await load(tmp);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to send");
+      setPending((p) => p.filter((m) => m.id !== tmp));
     } finally {
-      setBusy(false);
-      load();
+      setInflight((n) => n - 1);
     }
   }
 
@@ -83,7 +101,8 @@ export default function Lab() {
     setPanel(null);
   }
 
-  const msgs = hist?.messages ?? [];
+  const msgs = [...(hist?.messages ?? []), ...pending];
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [msgs.length, typing]);
   const customerBefore = (botIndex: number) => [...msgs.slice(0, botIndex)].reverse().find((m) => m.role === "customer");
   const u = hist?.usage;
 
@@ -127,6 +146,9 @@ export default function Lab() {
                   {m.image && <img src={m.image.startsWith("blob:") ? m.image : media(m.image)} alt="Sent photo" />}
                   {m.text && <p>{m.text}</p>}
                   {!!m.images?.length && <div className="photo-strip">{m.images.map((src) => <img key={src} src={media(src)} alt="Product photo" />)}</div>}
+                  {m.role === "bot" && (m.meta?.answers?.length ?? 0) > 1 && (
+                    <span className="batch-note small">Answered {m.meta.answers.length} messages together (customer sent them quickly)</span>
+                  )}
                   {m.role === "bot" && <UsageLine u={m.meta?.usage} />}
                   {m.role === "bot" && (
                     <div className="bubble-actions">
@@ -140,7 +162,7 @@ export default function Lab() {
               </div>
             );
           })}
-          {busy && <div className="bubble-row bot"><div className="bubble bot typing"><span /><span /><span /></div></div>}
+          {typing && <div className="bubble-row bot"><div className="bubble bot typing" title="Waiting for the customer to finish typing, then answering everything together"><span /><span /><span /></div></div>}
           {error && <p className="error small">{error}</p>}
           <div ref={endRef} />
         </div>
@@ -151,7 +173,7 @@ export default function Lab() {
             {file && <span className="file-chip">{file.name} <button type="button" onClick={() => setFile(null)}>✕</button></span>}
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Type as a customer…" aria-label="Message" />
           </div>
-          <button className="primary" disabled={busy || (!text.trim() && !file)}>Send</button>
+          <button className="primary" disabled={!text.trim() && !file}>Send</button>
         </form>
       </section>
 

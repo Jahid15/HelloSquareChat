@@ -21,6 +21,7 @@ export default function Settings() {
   const [chat, setChat] = useState<ModelChoice | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [rate, setRate] = useState(126);
+  const [wait, setWait] = useState({ quiet: 2.5, max: 10 });
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [pings, setPings] = useState<Record<string, Ping | "busy">>({});
@@ -30,6 +31,7 @@ export default function Settings() {
     setChat(d.chat);
     setProviders(d.providers.map((p) => ({ ...p, api_key: "" })));
     setRate(d.usd_bdt);
+    if (d.reply_wait) setWait(d.reply_wait);
   }
   useEffect(() => { loadLlm().then(apply).catch((e) => setErr(String(e))); }, []);
 
@@ -37,7 +39,7 @@ export default function Settings() {
     e?.preventDefault();
     setErr(""); setMsg("");
     try {
-      apply(await api<LlmSettings>("/api/admin/settings/llm", { method: "PUT", body: JSON.stringify({ chat, providers, usd_bdt: rate }) }));
+      apply(await api<LlmSettings>("/api/admin/settings/llm", { method: "PUT", body: JSON.stringify({ chat, providers, usd_bdt: rate, reply_wait: wait }) }));
       setMsg("Saved. New customer messages use this setting now.");
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : String(e2));
@@ -80,6 +82,24 @@ export default function Settings() {
         </div>
         {s.anthropic.llm_mode === "mock" && <p className="small error">LLM_MODE=mock in backend/.env: customers get echo replies, no AI is called.</p>}
       </section>
+
+      <form className="card" onSubmit={save}>
+        <h2>Customers who send many messages quickly</h2>
+        <p className="small muted">
+          People often type one question in 3 or 4 short messages. The AI waits until the customer pauses, then answers
+          all of them in one reply (one AI call instead of several overlapping ones). The breakdown shows which messages were answered together.
+        </p>
+        <div className="wait-fields">
+          <label>Reply after a pause of
+            <input type="number" min={0} max={30} step={0.5} value={wait.quiet}
+              onChange={(e) => setWait((w) => ({ ...w, quiet: Number(e.target.value) }))} /> seconds</label>
+          <label>but never wait more than
+            <input type="number" min={0} max={60} step={1} value={wait.max}
+              onChange={(e) => setWait((w) => ({ ...w, max: Number(e.target.value) }))} /> seconds after the first message</label>
+        </div>
+        <p className="small muted">0 = answer every message on its own right away. Typical: 2-3 s pause, 10 s at most.</p>
+        <div className="row-actions"><button className="primary small">Save</button></div>
+      </form>
 
       <section className="card">
         <h2>Anthropic (Claude)</h2>

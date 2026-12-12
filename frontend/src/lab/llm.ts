@@ -9,6 +9,7 @@ export interface Provider {
 export interface LlmSettings {
   chat: { provider: string; model: string; effort: string };
   usd_bdt: number;
+  reply_wait: { quiet: number; max: number };
   anthropic: { has_key: boolean; models: { id: string; price_in: number; price_out: number; price_cached: number }[]; llm_mode: string };
   providers: Provider[];
   efforts: string[];

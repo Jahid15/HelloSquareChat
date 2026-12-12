@@ -13,7 +13,7 @@ from ..db import SessionLocal, get_db
 from ..kb import catalog
 from ..models import ORDER_STATUSES, ApiCall, Conversation, Customer, FollowUp, Message, Order
 from ..rag.index import indexes_ready
-from ..services.chat import Incoming, agent_reply, handle_incoming
+from ..services.chat import Incoming, agent_reply, busy, handle_incoming
 
 router = APIRouter(prefix="/api")
 
@@ -60,21 +60,24 @@ def _msg_out(m: Message) -> dict:
             "meta": m.meta, "created_at": iso(m.created_at)}
 
 
-def _web_handle(inc: Incoming):
+def _web_handle(inc: Incoming, wait: bool = True):
     with SessionLocal() as db:
-        return handle_incoming(db, inc)
+        return handle_incoming(db, inc, wait=wait)
 
 
 @router.post("/chat")
 async def web_chat(session_id: str = Form(...), text: str = Form(""), name: str = Form(""),
-                   image: UploadFile | None = File(None)):
+                   image: UploadFile | None = File(None), wait: bool = Form(True)):
+    """wait=true: answer with the reply (scripts, load tests). wait=false: return at once; the chat
+    page reads the reply from GET /api/chat/{session_id}, like a real messenger."""
     data = await image.read() if image and image.filename else None
     if data and len(data) > 8 * 1024 * 1024:
         raise HTTPException(413, "image too large (max 8 MB)")
     if not text.strip() and not data:
         raise HTTPException(400, "send text or an image")
-    out = await run_in_threadpool(_web_handle, Incoming("web", session_id[:120], text.strip() or None, data, name or None))
-    return {"reply": out.text, "images": [f"/media/{x}" for x in out.images], "conversation_id": out.conversation_id}
+    out = await run_in_threadpool(_web_handle, Incoming("web", session_id[:120], text.strip() or None, data, name or None), wait)
+    return {"reply": out.text, "images": [f"/media/{x}" for x in out.images], "conversation_id": out.conversation_id,
+            "message_id": out.customer_message_id, "answers": out.answers}
 
 
 @router.get("/chat/{session_id}")
@@ -85,7 +88,7 @@ def web_chat_history(session_id: str, after: int = 0, db: Session = Depends(get_
     msgs = [m for m in cust.conversation.messages if m.id > after and m.role != "system"]
     # Public endpoint: no internal meta (tools, retrieval, token costs) for customers.
     return {"messages": [{**_msg_out(m), "meta": {}} for m in msgs], "mode": cust.conversation.mode,
-            "conversation_id": cust.conversation.id}
+            "conversation_id": cust.conversation.id, "typing": busy(cust.conversation.id)}
 
 
 # ---------------- dashboard ----------------

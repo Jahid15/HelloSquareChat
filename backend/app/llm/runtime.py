@@ -51,7 +51,9 @@ def load(db: Session | None = None) -> dict:
     s = get_settings()
     data = get_meta(db, KEY)
     chat = {"provider": "anthropic", "model": s.claude_model, "effort": s.claude_effort, **(data.get("chat") or {})}
-    return {"chat": chat, "providers": data.get("providers") or [], "usd_bdt": data.get("usd_bdt") or 126}
+    wait = {"quiet": s.reply_quiet_seconds, "max": s.reply_max_wait_seconds, **(data.get("reply_wait") or {})}
+    return {"chat": chat, "providers": data.get("providers") or [], "usd_bdt": data.get("usd_bdt") or 126,
+            "reply_wait": wait}
 
 
 def _mask(key: str | None) -> str:
@@ -65,6 +67,7 @@ def public(db: Session) -> dict:
     return {
         "chat": data["chat"],
         "usd_bdt": data["usd_bdt"],
+        "reply_wait": data["reply_wait"],
         "anthropic": {"has_key": bool(s.anthropic_api_key), "models": anthropic_models(), "llm_mode": s.llm_mode},
         "providers": [{**{k: v for k, v in p.items() if k != "api_key"}, "has_key": bool(p.get("api_key")),
                        "key_hint": _mask(p.get("api_key"))} for p in data["providers"]],
@@ -100,10 +103,24 @@ def save(db: Session, body: dict) -> None:
     chat = body.get("chat") or old["chat"]
     data = {"chat": {"provider": chat.get("provider", "anthropic"), "model": chat.get("model"),
                      "effort": chat.get("effort") if chat.get("effort") in EFFORTS else "low"},
-            "providers": providers, "usd_bdt": float(body.get("usd_bdt") or old["usd_bdt"])}
+            "providers": providers, "usd_bdt": float(body.get("usd_bdt") or old["usd_bdt"]),
+            "reply_wait": _wait(body.get("reply_wait") or old["reply_wait"])}
     resolve(None, data)  # raises if the customer chat setting points at nothing
     set_meta(db, KEY, data)
     db.commit()
+
+
+def _wait(w: dict) -> dict:
+    quiet = float(w.get("quiet", 2.5))
+    mx = float(w.get("max", 10))
+    if not (0 <= quiet <= 30 and quiet <= mx <= 60):
+        raise ValueError("Reply wait: quiet time 0-30 s, and the maximum must be between the quiet time and 60 s")
+    return {"quiet": quiet, "max": mx}
+
+
+def reply_wait() -> tuple[float, float]:
+    w = load()["reply_wait"]
+    return float(w["quiet"]), float(w["max"])
 
 
 def resolve(override: dict | None = None, data: dict | None = None) -> ChatConfig:

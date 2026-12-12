@@ -629,3 +629,10 @@ kbd { font: 0.7rem ui-monospace, Consolas, monospace; opacity: 0.75; border: 1px
   .step-body { padding-left: 0.8rem; }
   .provider-grid { grid-template-columns: 1fr; }
 }
+
+/* Settings: wait before replying to quick messages */
+.wait-fields { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.4rem 0; }
+.wait-fields label { display: flex; flex-direction: row; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-weight: 400; }
+.wait-fields input { width: 5rem; }
+/* Lab: a reply that answered a burst of messages */
+.batch-note { display: block; margin-top: 0.35rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--brand-soft); color: var(--brand-dark); width: fit-content; }

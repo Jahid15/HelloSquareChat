@@ -45,31 +45,41 @@ class Retrieval:
         return "\n".join(lines)
 
 
-def retrieve(text: str | None, image: Image.Image | None, trace: Trace | None = None) -> Retrieval:
+def retrieve(text: str | None, images: "list[Image.Image] | Image.Image | None", trace: Trace | None = None) -> Retrieval:
+    """images: the photos of this turn (several when the customer sent a burst of messages)."""
     s = get_settings()
     tr = trace or NullTrace()
     t0 = time.perf_counter()
     r = Retrieval()
-    if image is not None:
+    imgs = [] if images is None else (images if isinstance(images, list) else [images])
+    best: dict[str, ImageMatch] = {}
+    for n, image in enumerate(imgs, 1):
+        tag = f" {n}" if len(imgs) > 1 else ""
         d: dict = {}
-        with tr.step("embed", "Photo → vector", f"OpenCLIP {s.clip_model} ({s.embed_backend})") as st:
-            r.image_matches = search_image(image, detail=d)
+        with tr.step("embed", f"Photo{tag} → vector", f"OpenCLIP {s.clip_model} ({s.embed_backend})") as st:
+            matches = search_image(image, detail=d)
             st["data"] = {"model": f"OpenCLIP {s.clip_model} / {s.clip_pretrained}", "backend": s.embed_backend,
                           "size": f"{image.width}x{image.height}", **d.get("vector", {})}
-        top = r.image_matches[0] if r.image_matches else None
-        tr.add("search", "Image search (FAISS)",
+        top = matches[0] if matches else None
+        tr.add("search", f"Image search{tag} (FAISS)",
                f"{d.get('index_size', 0)} product photos compared; best {top.sku} at {top.score:.2f}" if top else "No product photos indexed",
                ms=d.get("search_ms"), nearest_photos=d.get("nearest_photos", []),
-               products=[{"sku": m.sku, "name": m.name, "score": m.score, "closest_variant": m.variant} for m in r.image_matches])
+               products=[{"sku": m.sku, "name": m.name, "score": m.score, "closest_variant": m.variant} for m in matches])
         if top and top.score >= s.image_match_threshold:
-            r.confident_sku = top.sku
-            tr.add("decision", "Confident photo match", f"{top.score:.2f} ≥ threshold {s.image_match_threshold} → it is {top.sku} ({top.name})",
+            tr.add("decision", f"Confident photo match{tag}", f"{top.score:.2f} ≥ threshold {s.image_match_threshold} → it is {top.sku} ({top.name})",
                    rule="The product's details are added to the context and the AI is told to confirm colour/size.")
         else:
-            tr.add("decision", "No confident photo match",
+            tr.add("decision", f"No confident photo match{tag}",
                    f"best {top.score:.2f} < threshold {s.image_match_threshold}" if top else "nothing to compare",
                    rule="The AI is told to look at the picture itself and say politely if we don't sell it. "
                         "The closest product is still added to the context.")
+        for m in matches:
+            if m.sku not in best or m.score > best[m.sku].score:
+                best[m.sku] = m
+    if best:
+        r.image_matches = sorted(best.values(), key=lambda x: -x.score)[:3]
+        if r.image_matches[0].score >= s.image_match_threshold:
+            r.confident_sku = r.image_matches[0].sku
 
     query = (text or "").strip()
     hits: dict[str, dict] = {}
