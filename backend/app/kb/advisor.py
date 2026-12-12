@@ -9,11 +9,12 @@ Reviews run in a background thread; the result is stored on the section / produc
 import json
 import logging
 import threading
+import time
 from datetime import datetime, timezone
 
 from ..config import get_settings
 from ..db import SessionLocal
-from ..llm import claude
+from ..llm import claude, costs
 from . import questions as qb
 from .catalog import get_meta, media_for, section_rows, set_meta
 from .models import KbProduct, KbSection
@@ -71,8 +72,6 @@ SUBMIT_REVIEW = {
     },
 }
 
-PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-opus-5": (5.0, 25.0), "claude-sonnet-5-5": (2.0, 10.0),
-          "claude-haiku-5-5": (0.10, 0.50), "claude-fable-5-2": (8.0, 40.0)}
 
 _running: set[str] = set()
 _lock = threading.Lock()
@@ -165,19 +164,27 @@ def run_review(scope: str, target: str) -> dict:
             prompt = _shop_prompt(db)
 
     messages = [{"role": "user", "content": prompt}]
-    usage = {"input": 0, "output": 0, "cache_read": 0, "web_searches": 0}
+    calls: list[dict] = []
+    review = None
+    try:
+        review = _loop(model, messages, calls)
+    finally:  # failed reviews cost money too
+        costs.record(calls, "advisor", note=f"{scope} {target}".strip())
+    usage = costs.total(calls)
+    review.update(at=_now(), model=model, usage=usage, status="done")
+    return review
+
+
+def _loop(model: str, messages: list, calls: list) -> dict:
+    s = get_settings()
     review = None
     for _ in range(6):
+        t0 = time.perf_counter()
         resp = claude.client().beta.messages.create(
             model=model, max_tokens=16000, system=SYSTEM, messages=messages, tools=_tools(),
             output_config={"effort": s.advisor_effort}, **claude.fallback_kwargs(model),
         )
-        u = resp.usage
-        usage["input"] += u.input_tokens
-        usage["output"] += u.output_tokens
-        usage["cache_read"] += u.cache_read_input_tokens or 0
-        stu = getattr(u, "server_tool_use", None)
-        usage["web_searches"] += getattr(stu, "web_search_requests", 0) or 0 if stu else 0
+        calls.append(costs.usage_of(resp, model, int((time.perf_counter() - t0) * 1000)))
         if resp.stop_reason == "refusal":
             raise RuntimeError("Claude declined to review this content")
         call = next((b for b in resp.content if b.type == "tool_use" and b.name == "submit_review"), None)
@@ -190,10 +197,6 @@ def run_review(scope: str, target: str) -> dict:
         messages.append({"role": "user", "content": "Now call submit_review with your findings."})
     if review is None:
         raise RuntimeError("the advisor did not return a review")
-    pin, pout = PRICES.get(model, (4.0, 20.0))
-    usage["cost_usd"] = round(usage["input"] / 1e6 * pin + usage["output"] / 1e6 * pout
-                              + usage["web_searches"] * 0.01, 4)
-    review.update(at=_now(), model=model, usage=usage, status="done")
     return review
 
 

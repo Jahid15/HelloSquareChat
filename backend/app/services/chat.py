@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
+from ..llm import costs
 from ..llm.agent import mock_agent, run_agent
 from ..models import Conversation, Customer, Message
 from ..rag.retriever import retrieve
@@ -88,11 +89,12 @@ def handle_incoming(db: Session, inc: Incoming) -> Outgoing:
     retrieval = retrieve(inc.text, image)
     msg.meta = {"retrieval": retrieval.to_meta()}
     db.commit()  # keep the customer's message even if the AI step fails
+    calls: list[dict] = []
     try:
         result = mock_agent(retrieval) if s.llm_mode == "mock" else run_agent(db, conv, msg, image, retrieval)
         reply_meta = {"tools": result.tools_used, "usage": result.usage, "llm_ms": result.ms,
                       "retrieval_ms": retrieval.ms, "model": s.claude_model if s.llm_mode != "mock" else "mock"}
-        text = result.text
+        text, calls = result.text, result.calls
         images = result.images[:5]
         if images:
             reply_meta["images"] = images
@@ -109,6 +111,7 @@ def handle_incoming(db: Session, inc: Incoming) -> Outgoing:
     db.add(bot)
     conv.last_message_at = datetime.now(timezone.utc)
     db.commit()
+    costs.record(calls, "chat", conv.id, bot.id)
     return Outgoing(text, bot.id, conv.id, images)
 
 

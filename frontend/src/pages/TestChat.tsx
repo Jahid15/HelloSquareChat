@@ -1,7 +1,13 @@
 // Customer-side test chat: works like a Messenger conversation with the shop.
 // Used for local testing before Meta is connected, and for the demo.
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { api, media, Msg } from "../api";
+import { api, auth, media, Msg, tok, usd } from "../api";
+import UsageLine, { ReplyUsage } from "../UsageLine";
+
+interface SessionUsage {
+  total: { calls: number; replies: number; cost_usd: number; input: number; cache_read: number; cache_write: number; output: number };
+  messages: Record<string, ReplyUsage>;
+}
 
 function sessionId() {
   let s = localStorage.getItem("gg_chat_session");
@@ -17,6 +23,7 @@ const SUGGESTIONS = ["earbuds er dam koto?", "ঢাকার বাইরে �
 export default function TestChat() {
   const [sid, setSid] = useState(sessionId);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [usage, setUsage] = useState<SessionUsage | null>(null);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,8 +32,12 @@ export default function TestChat() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function load() {
-    const d = await api<{ messages: Msg[] }>(`/api/chat/${sid}`);
+    const d = await api<{ messages: Msg[]; conversation_id?: number }>(`/api/chat/${sid}`);
     setMsgs(d.messages);
+    // Costs are admin-only: shown when you are logged in to the dashboard in this browser.
+    if (auth.get() && d.conversation_id) {
+      api<SessionUsage>(`/api/admin/usage/conversation/${d.conversation_id}`).then(setUsage).catch(() => setUsage(null));
+    } else setUsage(null);
   }
 
   useEffect(() => {
@@ -65,6 +76,7 @@ export default function TestChat() {
     localStorage.removeItem("gg_chat_session");
     setSid(sessionId());
     setMsgs([]);
+    setUsage(null);
   }
 
   return (
@@ -74,7 +86,11 @@ export default function TestChat() {
           <span className="logo">GG</span>
           <div>
             <strong>Gadget Ghor BD</strong>
-            <small>Typically replies instantly</small>
+            <small>
+              {usage && usage.total.calls > 0
+                ? `This chat: ${usd(usage.total.cost_usd)} · ${usage.total.replies} AI replies · ${tok(usage.total.input + usage.total.cache_read + usage.total.cache_write)} tokens in · ${tok(usage.total.output)} out`
+                : "Typically replies instantly"}
+            </small>
           </div>
           <button className="ghost small" onClick={newChat}>New chat</button>
         </header>
@@ -93,6 +109,7 @@ export default function TestChat() {
                 {m.role === "agent" && <span className="who">Team member</span>}
                 {m.image && <img src={m.image.startsWith("blob:") ? m.image : media(m.image)} alt="Sent photo" />}
                 {m.text && <p>{m.text}</p>}
+                {m.role === "bot" && usage && <UsageLine u={usage.messages[String(m.id)]} />}
                 {!!m.images?.length && (
                   <div className="photo-strip">
                     {m.images.map((src) => <a key={src} href={media(src)} target="_blank" rel="noreferrer"><img src={media(src)} alt="Product photo" loading="lazy" /></a>)}

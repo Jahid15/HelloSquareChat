@@ -12,16 +12,19 @@ def test_health(client):
     assert r["ok"] and r["indexes"]["text"] and r["indexes"]["image"]
 
 
-def test_web_chat_text_and_image(client):
+def test_web_chat_text_and_image(client, admin):
     r = client.post("/api/chat", data={"session_id": "pytest-1", "text": "power bank er dam koto?"})
     assert r.status_code == 200 and r.json()["reply"]
     img = get_settings().data_dir / "eval" / "images" / "GG-FN04"
     f = next(img.iterdir())
     r = client.post("/api/chat", data={"session_id": "pytest-1", "text": ""}, files={"image": (f.name, f.read_bytes(), "image/jpeg")})
     assert "GG-FN04" in r.json()["reply"]  # mock agent names the confident image match
-    hist = client.get("/api/chat/pytest-1").json()["messages"]
+    pub = client.get("/api/chat/pytest-1").json()
+    hist = pub["messages"]
     assert [m["role"] for m in hist] == ["customer", "bot", "customer", "bot"]
-    assert hist[2]["meta"]["retrieval"]["confident_sku"] == "GG-FN04"
+    assert all(m["meta"] == {} for m in hist)  # internal details stay out of the public endpoint
+    full = client.get(f"/api/admin/conversations/{pub['conversation_id']}", headers=admin).json()["messages"]
+    assert full[2]["meta"]["retrieval"]["confident_sku"] == "GG-FN04"
 
 
 def test_empty_message_rejected(client):

@@ -466,3 +466,38 @@ kbd { font: 0.7rem ui-monospace, Consolas, monospace; opacity: 0.75; border: 1px
   .savebar label { margin-right: auto; }
   .variants-table input.mono { min-width: 0; }
 }
+
+/* ---------- API usage ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.usage-line { font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; cursor: help; }
+.bubble.me .usage-line { color: rgba(255,255,255,0.8); }
+.usage-page .stat .small { font-variant-numeric: tabular-nums; }
+.usage-page .card h2 { margin-bottom: 0.6rem; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.card-head h2 { margin: 0; }
+.page-head .rate { display: inline-flex; flex-direction: row; align-items: center; gap: 0.35rem; color: var(--muted); white-space: nowrap; }
+.page-head .rate input { width: 5rem; }
+.usage-kv { display: grid; grid-template-columns: minmax(140px, auto) 1fr; gap: 0.45rem 1rem; margin: 0; }
+.usage-kv dt { color: var(--muted); font-size: 0.85rem; }
+.usage-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.usage-kv dd .small { display: block; }
+.balance-value { font-size: 1.9rem; font-weight: 700; margin: 0.1rem 0 0.5rem; font-variant-numeric: tabular-nums; }
+.card.balance.low { border-color: #fcd34d; background: #fffbeb; }
+.balance-form .row-actions input { width: 9rem; }
+.meter { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin: 0.4rem 0 0.6rem; }
+.meter span { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.meter span.hot { background: #d97706; }
+.legend { display: flex; gap: 0.8rem; flex-wrap: wrap; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 0.3rem; vertical-align: -1px; }
+.bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 0.35rem; height: 170px; align-items: end; }
+.bar-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 0.25rem; min-width: 0; }
+.bar-stack { width: 100%; max-width: 34px; min-height: 2px; display: flex; flex-direction: column-reverse; border-radius: 5px 5px 2px 2px; overflow: hidden; background: var(--line); }
+.bar-stack span { display: block; min-height: 2px; }
+.bar-label { font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.table-wrap.flat { box-shadow: none; border: 0; border-radius: 0; background: transparent; }
+.table.calls td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  .usage-kv { grid-template-columns: 1fr; gap: 0.15rem; }
+  .usage-kv dd { margin-bottom: 0.4rem; }
+  .bars { height: 130px; gap: 0.2rem; }
+}

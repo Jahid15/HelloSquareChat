@@ -1,5 +1,6 @@
 """Shared Claude client and helpers."""
 import json
+import time
 from functools import lru_cache
 
 import anthropic
@@ -29,8 +30,10 @@ def fallback_kwargs(model: str) -> dict:
 
 
 def json_call(model: str, system: str, content: list[dict] | str, schema: dict, effort: str = "low",
-              max_tokens: int = 4000) -> dict:
-    """One request whose answer is JSON matching `schema` (structured outputs)."""
+              max_tokens: int = 4000, source: str = "media", note: str | None = None) -> dict:
+    """One request whose answer is JSON matching `schema` (structured outputs). Logged in the usage ledger."""
+    from . import costs
+    t0 = time.perf_counter()
     resp = client().beta.messages.create(
         model=model,
         max_tokens=max_tokens,
@@ -39,6 +42,7 @@ def json_call(model: str, system: str, content: list[dict] | str, schema: dict, 
         output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
         **fallback_kwargs(model),
     )
+    costs.record([costs.usage_of(resp, model, int((time.perf_counter() - t0) * 1000))], source, note=note)
     if resp.stop_reason == "refusal":
         raise RuntimeError("Claude declined this request")
     if resp.stop_reason == "max_tokens":

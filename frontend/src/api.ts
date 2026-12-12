@@ -64,7 +64,10 @@ export interface ConvSummary {
   last_message_at: string;
   last_message: string;
   customer: { id: number; name: string | null; channel: Channel; external_id: string; phone: string | null };
+  cost_usd?: number; // Claude cost of this conversation so far
 }
+
+export interface ConvUsage { calls: number; replies: number; cost_usd: number; input: number; cache_read: number; cache_write: number; output: number }
 
 export interface OrderItem { sku: string; name: string; variant?: string; color?: string; qty: number; unit_price: number }
 
@@ -92,9 +95,16 @@ export interface ConvDetail extends ConvSummary {
   profile: { id: number; name: string | null; phone: string | null; address: string | null; district: string | null;
     notes: string | null; tags: string[]; channel: Channel };
   orders: Order[];
+  usage?: ConvUsage;
 }
 
 export const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled", "returned"];
+
+// Claude costs are tiny per message: show enough decimals to be useful.
+export const usd = (n: number | null | undefined) =>
+  n == null ? "—" : n === 0 ? "$0" : n < 0.01 ? `$${n.toFixed(5)}` : n < 1 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`;
+export const tok = (n: number | null | undefined) =>
+  n == null ? "—" : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
 
 export const taka = (n: number | null | undefined) => (n == null ? "—" : `৳${n.toLocaleString("en-IN")}`);
 

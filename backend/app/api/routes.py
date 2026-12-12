@@ -11,7 +11,7 @@ from ..channels.meta import send_to_customer
 from ..config import get_settings
 from ..db import SessionLocal, get_db
 from ..kb import catalog
-from ..models import ORDER_STATUSES, Conversation, Customer, FollowUp, Message, Order
+from ..models import ORDER_STATUSES, ApiCall, Conversation, Customer, FollowUp, Message, Order
 from ..rag.index import indexes_ready
 from ..services.chat import Incoming, agent_reply, handle_incoming
 
@@ -82,7 +82,9 @@ def web_chat_history(session_id: str, after: int = 0, db: Session = Depends(get_
     if not cust or not cust.conversation:
         return {"messages": []}
     msgs = [m for m in cust.conversation.messages if m.id > after and m.role != "system"]
-    return {"messages": [_msg_out(m) for m in msgs], "mode": cust.conversation.mode}
+    # Public endpoint: no internal meta (tools, retrieval, token costs) for customers.
+    return {"messages": [{**_msg_out(m), "meta": {}} for m in msgs], "mode": cust.conversation.mode,
+            "conversation_id": cust.conversation.id}
 
 
 # ---------------- dashboard ----------------
@@ -111,6 +113,17 @@ def _conv_out(c: Conversation, last: Message | None = None, use_loaded: bool = T
     }
 
 
+def conversation_usage(db: Session, cid: int) -> dict:
+    """Total Claude cost and tokens of one conversation (every bot reply in it)."""
+    r = db.execute(select(func.count(ApiCall.id), func.count(func.distinct(ApiCall.message_id)),
+                          func.coalesce(func.sum(ApiCall.cost_usd), 0), func.coalesce(func.sum(ApiCall.input_tokens), 0),
+                          func.coalesce(func.sum(ApiCall.cache_read), 0), func.coalesce(func.sum(ApiCall.cache_write), 0),
+                          func.coalesce(func.sum(ApiCall.output_tokens), 0))
+                   .where(ApiCall.conversation_id == cid)).one()
+    return {"calls": r[0], "replies": r[1], "cost_usd": round(r[2], 6), "input": r[3], "cache_read": r[4],
+            "cache_write": r[5], "output": r[6]}
+
+
 @admin.get("/conversations")
 def conversations(status: str | None = None, db: Session = Depends(get_db)):
     q = (select(Conversation).options(selectinload(Conversation.customer))
@@ -119,7 +132,11 @@ def conversations(status: str | None = None, db: Session = Depends(get_db)):
         q = q.where(Conversation.status == status)
     convs = db.scalars(q).all()
     last = _last_messages(db, [c.id for c in convs])
-    return [_conv_out(c, last.get(c.id), use_loaded=False) for c in convs]
+    spent = dict(db.execute(select(ApiCall.conversation_id, func.sum(ApiCall.cost_usd))
+                            .where(ApiCall.conversation_id.in_([c.id for c in convs]))
+                            .group_by(ApiCall.conversation_id)).all())
+    return [{**_conv_out(c, last.get(c.id), use_loaded=False), "cost_usd": round(spent.get(c.id) or 0, 6)}
+            for c in convs]
 
 
 @admin.get("/conversations/{cid}")
@@ -130,6 +147,7 @@ def conversation(cid: int, db: Session = Depends(get_db)):
     cu = c.customer
     return {
         **_conv_out(c),
+        "usage": conversation_usage(db, c.id),
         "messages": [_msg_out(m) for m in c.messages],
         "profile": {"id": cu.id, "name": cu.name, "phone": cu.phone, "address": cu.address, "district": cu.district,
                     "notes": cu.notes, "tags": cu.tags, "channel": cu.channel},

@@ -113,3 +113,32 @@ def test_send_product_photos(db):
     assert 1 <= one["sent"] <= 3 and one["variant"]
     with pytest.raises(ToolError, match="Unknown SKU or product code"):
         run_tool("send_product_photos", {"sku": "NOPE-1"}, db, _conv(db))
+
+
+def test_cost_math():
+    from app.llm import costs
+    # Haiku 5.5: 1M uncached in = $0.10, 1M out = $0.50, 1M cache read = $0.01, 1M cache write = $0.125
+    d = {"model": "claude-haiku-5-5", "input": 1_000_000, "output": 0, "cache_read": 0, "cache_write": 0}
+    assert costs.cost(d) == 0.5  # over 100K tokens: the long-prompt rate card applies
+    d = {"model": "claude-haiku-5-5", "input": 10_000, "output": 2_000, "cache_read": 50_000, "cache_write": 0}
+    assert abs(costs.cost(d) - (10_000 * 0.10 + 2_000 * 0.50 + 50_000 * 0.01) / 1e6) < 1e-9
+    d = {"model": "claude-opus-5-5", "input": 1000, "output": 1000, "cache_read": 0, "cache_write": 0, "web_searches": 2}
+    assert abs(costs.cost(d) - (0.004 + 0.02 + 0.02)) < 1e-9
+    t = costs.total([{**d, "cost_usd": 1.0}, {**d, "cost_usd": 0.5}])
+    assert t["cost_usd"] == 1.5 and t["calls"] == 2 and t["context"] == 1000
+
+
+def test_usage_ledger_api(client, admin):
+    from app.llm import costs
+    costs.record([{"model": "claude-haiku-5-5", "input": 1200, "output": 300, "cache_read": 8000, "cache_write": 0,
+                   "cost_usd": 0.00035, "ms": 900}], "chat", conversation_id=999, message_id=12345)
+    costs.flush()
+    s = client.get("/api/admin/usage", headers=admin).json()
+    assert s["periods"]["all"]["calls"] >= 1 and s["periods"]["today"]["cost_usd"] >= 0.00035
+    assert len(s["daily"]) == 14 and s["daily"][-1]["total"] >= 0.00035
+    assert client.put("/api/admin/usage/balance", json={"credit_usd": 5}, headers=admin).status_code == 200
+    s = client.get("/api/admin/usage", headers=admin).json()
+    assert s["balance"]["credit_usd"] == 5 and s["balance"]["remaining_usd"] <= 5
+    one = client.get("/api/admin/usage/conversation/999", headers=admin).json()
+    assert one["messages"]["12345"]["context"] == 9200
+    assert client.get("/api/admin/usage").status_code == 401

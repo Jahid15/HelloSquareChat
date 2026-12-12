@@ -10,6 +10,7 @@ import Orders from "./pages/Orders";
 import Overview from "./pages/Overview";
 import Knowledge from "./pages/Knowledge";
 import TestChat from "./pages/TestChat";
+import Usage from "./pages/Usage";
 
 const NAV = [
   { to: "/", label: "Overview", icon: "◧" },
@@ -17,6 +18,7 @@ const NAV = [
   { to: "/orders", label: "Orders", icon: "▤" },
   { to: "/customers", label: "Customers", icon: "☺" },
   { to: "/knowledge", label: "Knowledge", icon: "◫" },
+  { to: "/usage", label: "Usage", icon: "$" },
 ];
 
 function Shell() {
@@ -65,6 +67,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="inbox/:id" element={<Inbox />} />
           <Route path="orders" element={<Orders />} />
           <Route path="customers" element={<Customers />} />
+          <Route path="usage" element={<Usage />} />
           <Route path="knowledge" element={<Knowledge />} />
           <Route path="knowledge/s/:key" element={<Knowledge />} />
           <Route path="knowledge/p/:id" element={<Knowledge />} />

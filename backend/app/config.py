@@ -28,6 +28,8 @@ class Settings(BaseSettings):
 
     # Claude
     anthropic_api_key: str | None = None
+    # Optional Admin API key (sk-ant-admin...): lets the Usage page show Anthropic's own cost report.
+    anthropic_admin_key: str | None = None
     claude_model: str = "claude-opus-5-5"
     claude_effort: str = "low"  # chat replies: low effort keeps them fast and cheap
     claude_fallbacks: bool = True

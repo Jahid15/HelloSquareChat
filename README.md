@@ -27,6 +27,7 @@ chats to a human. Shop staff manage everything from a responsive web dashboard.
 - [Run with Docker](#run-with-docker)
 - [Connect Messenger and WhatsApp](#connect-messenger-and-whatsapp)
 - [Add real product photos and videos](#add-real-product-photos-and-videos)
+- [API usage and cost tracking](#api-usage-and-cost-tracking-dashboard--usage)
 - [Evaluation results](#evaluation-results)
 - [Project structure](#project-structure)
 - [Documentation index](#documentation-index)
@@ -209,6 +210,24 @@ Everything the bot knows is entered and checked in the dashboard, not in files:
 On first start the demo shop (`data/shop/*`) is imported, with some refund and pre-order details
 left empty on purpose so the checklist and advisor have something to show.
 `python -m scripts.build_index` does the same build from the command line.
+
+## API usage and cost tracking (dashboard → Usage)
+
+Every Claude request (customer replies, the advisor, photo/video/document checks) is written to an
+`api_calls` ledger with its model, tokens (uncached input, cache read, cache write, output), web
+searches, time taken and cost at list prices (`backend/app/llm/costs.py`). The dashboard shows:
+
+| Where | What |
+|---|---|
+| Usage page | Spend today (Bangladesh time) / 7 / 30 days / all time, in USD and Taka; average cost per AI reply and per 1,000 replies; tokens the AI reads per reply (instructions + catalogue + chat memory + found facts) and the share served from the prompt cache; a 14-day chart by feature; spend by feature and by model; the most expensive conversations; every recent request; server RAM |
+| Estimated balance | Anthropic has no API for the prepaid credit balance. Type the balance from the Console billing page once; the page subtracts the spend recorded since and estimates how many replies are left |
+| Anthropic's own figure | Optional: with `ANTHROPIC_ADMIN_KEY` (an Admin API key) the page reads the organization's cost report to check the estimate (it lags by a few hours) |
+| Inbox | Cost of each conversation in the list and header; cost and tokens under every AI reply (hover for the breakdown) |
+| Test chat | When you are logged in to the dashboard in the same browser: cost of each reply and of the whole session |
+
+Measured on the demo shop with `claude-haiku-5-5`: about **$0.0005 per reply** (≈ ৳0.06), so
+1,000 customer replies cost about $0.51. A reply reads about 6,000 tokens, more than half of them
+from the prompt cache. The public chat endpoint does not expose these numbers to customers.
 
 ## Evaluation results
 

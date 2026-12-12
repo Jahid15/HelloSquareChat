@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ago, api, ConvDetail, ConvSummary, media, Msg, patch, post, taka } from "../api";
+import { ago, api, ConvDetail, ConvSummary, media, Msg, patch, post, taka, tok, usd } from "../api";
+import UsageLine from "../UsageLine";
 import { usePoll } from "../usePoll";
 
 const FILTERS = [
@@ -36,7 +37,7 @@ export default function Inbox() {
               <Link to={`/inbox/${c.id}${status ? `?status=${status}` : ""}`} className={`conv ${String(c.id) === id ? "selected" : ""}`}>
                 <div className="conv-top">
                   <strong className="ellipsis">{c.customer.name ?? `Customer #${c.customer.id}`}</strong>
-                  <span className="muted small">{ago(c.last_message_at)}</span>
+                  <span className="muted small">{c.cost_usd ? `${usd(c.cost_usd)} · ` : ""}{ago(c.last_message_at)}</span>
                 </div>
                 <div className="conv-bottom">
                   <span className={`chip ${c.customer.channel}`}>{c.customer.channel}</span>
@@ -97,6 +98,11 @@ function Thread({ id }: { id: number }) {
             <span className="muted small">
               <span className={`chip ${c.profile.channel}`}>{c.profile.channel}</span>{" "}
               {c.mode === "ai" ? "AI is replying" : "Human mode: AI paused"}
+              {c.usage && c.usage.calls > 0 && (
+                <span title={`${c.usage.replies} AI replies · ${tok(c.usage.input + c.usage.cache_read + c.usage.cache_write)} tokens read · ${tok(c.usage.output)} written`}>
+                  {" "}· chat cost {usd(c.usage.cost_usd)}
+                </span>
+              )}
             </span>
           </div>
           <div className="row-actions">
@@ -143,6 +149,7 @@ function Bubble({ m }: { m: Msg }) {
             {m.images.map((src) => <a key={src} href={media(src)} target="_blank" rel="noreferrer"><img src={media(src)} alt="Product photo sent" loading="lazy" /></a>)}
           </div>
         )}
+        {m.role === "bot" && <UsageLine u={m.meta?.usage} />}
         <span className="time">{new Date(m.created_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
         {(r?.image_matches?.length > 0 || tools.length > 0 || m.meta?.llm_ms != null) && (
           <button className="link small" onClick={() => setOpen((v) => !v)}>{open ? "hide details" : "details"}</button>
@@ -155,7 +162,7 @@ function Bubble({ m }: { m: Msg }) {
             {r?.text_hits && <div>Context: {r.text_hits.map((h: any) => h.id).join(", ")}</div>}
             {tools.map((t, i) => <div key={i}>Tool {t.name} {t.ok ? "✓" : `✗ ${t.error}`}</div>)}
             {m.meta?.llm_ms != null && (
-              <div>AI {m.meta.llm_ms} ms · retrieval {m.meta.retrieval_ms} ms · tokens in {m.meta.usage?.input} / out {m.meta.usage?.output}</div>
+              <div>AI {m.meta.llm_ms} ms · retrieval {m.meta.retrieval_ms} ms · {m.meta.model}</div>
             )}
           </div>
         )}

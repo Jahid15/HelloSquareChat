@@ -249,7 +249,8 @@ def ai_image_check(m: KbMedia, product: KbProduct | None, imgs: list[Image.Image
                for i in imgs]
     what = "These are frames from a product video" if video else "This is a product photo"
     content.append({"type": "text", "text": f"{_context(product, m.variant_id)}\n\n{what}. Check it."})
-    r = claude.json_call(media_model(), _MEDIA_SYSTEM, content, _IMAGE_SCHEMA, effort="low", max_tokens=1500)
+    r = claude.json_call(media_model(), _MEDIA_SYSTEM, content, _IMAGE_SCHEMA, effort="low", max_tokens=1500,
+                         note=f"{'video frames' if video else 'photo'} check #{m.id}")
     checks["ai"] = r
     m.label = r["label"] if not video else (m.label or "video")
     m.caption = r["caption"]
@@ -399,7 +400,8 @@ def ai_text_check(m: KbMedia, product: KbProduct | None, text: str, checks: dict
     prompt = (f"{where}\n\nBelow is {kind} (file: {m.original_name}). Speech-to-text of Bangla often misspells "
               f"product names and numbers; fix those using the catalogue when it's clear. Flag real contradictions "
               f"with the catalogue (wrong price, wrong battery life...).\n\n<file_text>\n{text[:30000]}\n</file_text>")
-    r = claude.json_call(media_model(), _MEDIA_SYSTEM, prompt, _TEXT_SCHEMA, effort="low", max_tokens=8000)
+    r = claude.json_call(media_model(), _MEDIA_SYSTEM, prompt, _TEXT_SCHEMA, effort="low", max_tokens=8000,
+                         note=f"{'document' if is_document else 'transcript'} check #{m.id}")
     checks["ai"] = {k: r[k] for k in ("summary", "facts", "conflicts", "off_topic")}
     if not is_document and r["clean_text"].strip():
         m.transcript_clean = r["clean_text"].strip()

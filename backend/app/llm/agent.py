@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import Conversation, Message
 from ..rag.retriever import Retrieval
+from . import costs
 from .claude import client, fallback_kwargs
 from .prompts import system_prompt
 from .tools import ATTACH_KEY, ToolError, run_tool, tool_specs
@@ -27,6 +28,7 @@ class AgentResult:
     usage: dict = field(default_factory=dict)
     ms: int = 0
     handed_over: bool = False
+    calls: list[dict] = field(default_factory=list)  # tokens + cost of each API request
     images: list[str] = field(default_factory=list)  # product photos to send after the text (paths under DATA_DIR)
 
 
@@ -95,10 +97,10 @@ def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image 
     ]
 
     result = AgentResult(text="")
-    usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
     extra = fallback_kwargs(s.claude_model)
 
     for _ in range(MAX_TOOL_ROUNDS):
+        t_call = time.perf_counter()
         resp = client().beta.messages.create(
             model=s.claude_model,
             max_tokens=4000,
@@ -109,11 +111,7 @@ def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image 
             cache_control={"type": "ephemeral"},
             **extra,
         )
-        u = resp.usage
-        usage["input"] += u.input_tokens
-        usage["output"] += u.output_tokens
-        usage["cache_read"] += getattr(u, "cache_read_input_tokens", 0) or 0
-        usage["cache_write"] += getattr(u, "cache_creation_input_tokens", 0) or 0
+        result.calls.append(costs.usage_of(resp, s.claude_model, int((time.perf_counter() - t_call) * 1000)))
 
         if resp.stop_reason == "refusal":
             result.text = "দুঃখিত, এই বিষয়ে আমি সাহায্য করতে পারছি না। আমাদের একজন প্রতিনিধি শীঘ্রই উত্তর দেবেন।"
@@ -147,7 +145,7 @@ def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image 
 
     if not result.text:
         result.text = "জি, আমাদের টিম শীঘ্রই আপনাকে জানাবে।"
-    result.usage = usage
+    result.usage = costs.total(result.calls)
     result.ms = int((time.perf_counter() - t0) * 1000)
     return result
 
