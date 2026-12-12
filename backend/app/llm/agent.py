@@ -102,7 +102,7 @@ def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image 
     ]
 
     result = AgentResult(text="")
-    usage = {"input": 0, "output": 0, "cache_read": 0}
+    usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
     extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if s.claude_fallbacks else {}
 
     for _ in range(MAX_TOOL_ROUNDS):
@@ -120,6 +120,7 @@ def run_agent(db: Session, conv: Conversation, msg: Message, image: Image.Image 
         usage["input"] += u.input_tokens
         usage["output"] += u.output_tokens
         usage["cache_read"] += getattr(u, "cache_read_input_tokens", 0) or 0
+        usage["cache_write"] += getattr(u, "cache_creation_input_tokens", 0) or 0
 
         if resp.stop_reason == "refusal":
             result.text = "দুঃখিত, এই বিষয়ে আমি সাহায্য করতে পারছি না। আমাদের একজন প্রতিনিধি শীঘ্রই উত্তর দেবেন।"
