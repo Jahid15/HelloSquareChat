@@ -686,3 +686,20 @@ kbd { font: 0.7rem ui-monospace, Consolas, monospace; opacity: 0.75; border: 1px
   .lab-setup-foot > span:first-child { flex-basis: 100%; }
 }
 .pick-list select { width: auto; padding: 0.25rem 0.5rem; }
+
+/* Test lab: time breakdown on top of each AI reply */
+.time-strip { margin: 0 0 0.45rem; display: grid; gap: 0.3rem; }
+.ts-bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.ts-bar i { display: block; height: 100%; }
+.ts-text { display: flex; flex-wrap: wrap; gap: 0.15rem 0.65rem; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.35; }
+.ts-text strong { color: var(--ink); }
+.ts-text span { cursor: help; white-space: nowrap; }
+.ts-dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 0.25rem; vertical-align: 0; }
+.ts-wait { background: #94a3b8; }
+.ts-queue { background: #f472b6; }
+.ts-vector { background: #2dd4bf; }
+.ts-search { background: var(--brand); }
+.ts-ai { background: #7c5cff; }
+.ts-tools { background: #e59f1a; }
+.ts-other { background: #cbd5e1; }
+.trace > .time-strip, .compare-card > .time-strip { padding: 0.5rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; }

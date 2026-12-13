@@ -116,6 +116,7 @@ def trace_record(tr: Trace, cfg_label: str, calls: list[dict], retrieval_ms: int
         "tools_ms": sum(st["ms"] or 0 for st in tr.steps if st["kind"] == "tool"),
         "llm_calls": len(calls), "cost_usd": u["cost_usd"], "input": u["input"], "cache_read": u["cache_read"],
         "cache_write": u["cache_write"], "output": u["output"], "model": cfg_label,
+        "timing": tr.timing(),
     }
     return {"steps": steps, "totals": totals}, prompts
 
@@ -425,7 +426,7 @@ def answer(conv_id: int, msg_ids: list[int], override: dict | None, waited_s: fl
             conv.mode, conv.status, conv.handover_reason = "human", "needs_human", f"AI error: {type(e).__name__}"
             text, reply_meta = HANDOVER_FAIL_TEXT, {"error": str(e)[:300], "model": cfg.label}
             tr.add("decision", "AI failed", f"{type(e).__name__}: {str(e)[:200]} → apology sent, chat handed to a human")
-        reply_meta.update(answers=msg_ids, waited_ms=int(waited_s * 1000))
+        reply_meta.update(answers=msg_ids, waited_ms=int(waited_s * 1000), timing=tr.timing())
         if redone:
             reply_meta["redone"] = len(redone)
 

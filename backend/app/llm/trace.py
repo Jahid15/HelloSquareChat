@@ -33,6 +33,49 @@ class Trace:
     def to_dict(self) -> dict:
         return {"steps": self.steps, "total_ms": int((time.perf_counter() - self.t0) * 1000)}
 
+    def timing(self) -> dict:
+        return timing_summary(self.steps, int((time.perf_counter() - self.t0) * 1000))
+
+
+def timing_summary(steps: list[dict], work_ms: int) -> dict:
+    """Where the time of one reply went, for the strip on top of each reply in the test lab.
+
+    wait  = system delay before work starts (waiting for the customer to finish typing, a free reply
+            slot, drafts thrown away); vector = text/photo → embedding; search = FAISS + keyword search;
+    ai    = each AI call; tools = order/stock/photo tools; other = prompt building, database, etc.
+    work_ms is the time from the start of the work to now (the wait is not part of it)."""
+    def ms(st: dict) -> int:
+        return int(st.get("ms") or 0)
+
+    wait = queue = redo = vector = search = tools = 0
+    ai: list[int] = []
+    history = None
+    for st in steps:
+        k, title = st["kind"], st["title"]
+        if k == "decision" and title.startswith("Waited for the customer"):
+            wait += ms(st)
+        elif k == "decision" and title.startswith("Waited for a free reply slot"):
+            queue += ms(st)
+        elif k == "decision" and title.startswith("Draft "):
+            redo += ms(st)
+        elif k == "embed":
+            vector += ms(st)
+        elif k == "search":
+            search += ms(st)
+        elif k == "llm":
+            ai.append(ms(st))
+        elif k == "tool":
+            tools += ms(st)
+        elif k == "prompt" and history is None:
+            history = len(st.get("data", {}).get("history") or [])
+    # the "waited" step is measured from the first message to the start of work, so it already holds the
+    # queue time (split out here) and any drafts thrown away (reported, not added again)
+    wait = max(0, wait - queue)
+    other = max(0, work_ms - vector - search - sum(ai) - tools)
+    return {"wait_ms": wait, "queue_ms": queue, "redo_ms": redo, "vector_ms": vector, "search_ms": search,
+            "ai_ms": ai, "tools_ms": tools, "other_ms": other, "work_ms": work_ms,
+            "total_ms": wait + queue + work_ms, "history": history}
+
 
 class NullTrace(Trace):
     """Used when nobody wants the details (load tests): same interface, records nothing."""

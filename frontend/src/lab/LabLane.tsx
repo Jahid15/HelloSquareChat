@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, media, Msg, tok, usd } from "../api";
 import UsageLine from "../UsageLine";
+import TimeStrip from "./TimeStrip";
 import { bdtFmt, ModelChoice } from "./llm";
 
 export interface LabMsg extends Msg { has_trace?: boolean }
@@ -103,6 +104,7 @@ export default function LabLane({ lane, outbox, multi, rate, selected, onTrace, 
             <div key={m.id} className={`bubble-row ${m.role}`}>
               <div className={`bubble ${m.role} ${selected === m.id ? "selected" : ""}`}>
                 {m.role === "bot" && !multi && <span className="who">{m.meta?.model ?? "AI"}</span>}
+                {m.role === "bot" && <TimeStrip t={m.meta?.timing} tokensIn={m.meta?.usage?.context} />}
                 {m.image && <img src={m.image.startsWith("blob:") ? m.image : media(m.image)} alt="Sent photo" />}
                 {m.text && <p>{m.text}</p>}
                 {!!m.images?.length && <div className="photo-strip">{m.images.map((src) => <img key={src} src={media(src)} alt="Product photo" />)}</div>}
@@ -110,7 +112,7 @@ export default function LabLane({ lane, outbox, multi, rate, selected, onTrace, 
                 {m.role === "bot" && (m.meta?.answers?.length ?? 0) > 1 && (
                   <span className="batch-note small">Answered {m.meta.answers.length} messages together{m.meta.redone ? " · first draft thrown away (a message came while it was being written)" : ""}</span>
                 )}
-                {m.role === "bot" && m.meta?.llm_ms != null && <span className="usage-line">⏱ {replySeconds(m).toFixed(1)} s to write</span>}
+                {m.role === "bot" && !m.meta?.timing && m.meta?.llm_ms != null && <span className="usage-line">⏱ {replySeconds(m).toFixed(1)} s to write</span>}
                 {m.role === "bot" && <UsageLine u={m.meta?.usage} />}
                 {m.role === "bot" && (
                   <div className="bubble-actions">

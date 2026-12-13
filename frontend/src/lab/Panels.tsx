@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, media, tok, usd } from "../api";
 import { bdtFmt, choiceKey, LlmSettings, ModelChoice, modelOptions } from "./llm";
 import ModelPicker from "./ModelPicker";
+import TimeStrip from "./TimeStrip";
 import TraceView, { TraceData } from "./TraceView";
 
 interface CompareResult { config: ModelChoice & { label?: string }; reply: string; images: string[]; error: string | null;
@@ -68,6 +69,7 @@ export function ComparePanel({ msgId, settings, first, rate }: { msgId: number; 
               return (
                 <article key={i} className={`compare-card ${open === i ? "open" : ""}`}>
                   <header><strong>{r.config.label ?? r.config.model}</strong>{r.config.effort && r.config.provider === "anthropic" && <span className="muted small"> · {r.config.effort}</span>}</header>
+                  <TimeStrip t={t?.timing} />
                   {r.error ? <p className="error small">{r.error}</p> : <p className="compare-reply">{r.reply}</p>}
                   {r.images.length > 0 && <div className="photo-strip">{r.images.map((p) => <img key={p} src={media(p)} alt="Photo it would send" />)}</div>}
                   <dl className="mini-kv">

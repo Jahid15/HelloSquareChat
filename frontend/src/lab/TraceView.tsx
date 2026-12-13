@@ -3,6 +3,7 @@
 import { ReactNode, useState } from "react";
 import { media, tok, usd } from "../api";
 import { bdtFmt } from "./llm";
+import TimeStrip, { Timing } from "./TimeStrip";
 
 export interface Step {
   kind: "input" | "embed" | "search" | "decision" | "prompt" | "llm" | "tool" | "output";
@@ -11,7 +12,8 @@ export interface Step {
 export interface TraceData {
   steps: Step[];
   totals: { total_ms: number; retrieval_ms: number; llm_ms: number; tools_ms: number; llm_calls: number;
-    cost_usd: number; input: number; cache_read: number; cache_write: number; output: number; model: string };
+    cost_usd: number; input: number; cache_read: number; cache_write: number; output: number; model: string;
+    timing?: Timing };
 }
 
 const KIND_LABEL: Record<Step["kind"], string> = {
@@ -31,6 +33,7 @@ export default function TraceView({ trace, rate }: { trace: TraceData; rate: num
 
   return (
     <div className="trace">
+      <TimeStrip t={t.timing} />
       <dl className="trace-totals">
         <div><dt>Total time</dt><dd>{secs(t.total_ms)}</dd></div>
         <div><dt>Search</dt><dd>{secs(t.retrieval_ms)}</dd></div>
