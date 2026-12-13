@@ -55,7 +55,7 @@ to the server's public IP:
 ## 3. Get the code and configuration onto the server
 
 ```bash
-git clone https://github.com/<user>/<repo>.git /opt/gadgetghor
+git clone https://github.com/Jahid15/HelloSquareChat.git /opt/gadgetghor
 cd /opt/gadgetghor
 
 cp deploy/.env.example deploy/.env       # IMAGE_PREFIX, DOMAIN, POSTGRES_PASSWORD

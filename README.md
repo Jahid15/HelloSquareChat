@@ -13,7 +13,7 @@ chats to a human. Shop staff manage everything from a responsive web dashboard.
 | Dashboard (no password needed) | <https://gadgetghor.147-139-190-202.sslip.io> |
 | Customer chat (try a question or a product photo) | <https://gadgetghor.147-139-190-202.sslip.io/chat> |
 | API docs | <https://gadgetghor.147-139-190-202.sslip.io/docs> |
-| Source code | <https://github.com/Jahid15/gadget-ghor-ai> |
+| Source code | <https://github.com/Jahid15/HelloSquareChat> |
 
 The live demo runs on an Alibaba Cloud VPS (2 vCPU, 1 GB RAM shared with another site) as a systemd
 service behind nginx with a Let's Encrypt HTTPS certificate: Python 3.12, SQLite, int8 ONNX models
