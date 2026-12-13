@@ -30,6 +30,8 @@ def _token() -> str:
 
 
 def require_admin(authorization: str = Header(default="")) -> None:
+    if not get_settings().admin_login:
+        return
     if authorization.removeprefix("Bearer ").strip() != _token():
         raise HTTPException(401, "login required")
 
@@ -40,7 +42,7 @@ class LoginIn(BaseModel):
 
 @router.post("/login")
 def login(body: LoginIn):
-    if body.password != get_settings().admin_password:
+    if get_settings().admin_login and body.password != get_settings().admin_password:
         raise HTTPException(401, "wrong password")
     return {"token": _token()}
 
@@ -49,7 +51,8 @@ def login(body: LoginIn):
 def health():
     s = get_settings()
     from ..services.chat import chat_config, load_now
-    return {"ok": True, "indexes": indexes_ready(), "llm_mode": s.llm_mode, "model": chat_config().label,
+    return {"ok": True, "login": s.admin_login, "indexes": indexes_ready(), "llm_mode": s.llm_mode,
+            "model": chat_config().label,
             "replies": load_now()}
 
 

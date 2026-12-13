@@ -34,6 +34,15 @@ def test_empty_message_rejected(client):
 def test_admin_requires_login(client):
     assert client.get("/api/admin/stats").status_code == 401
     assert client.post("/api/login", json={"password": "nope"}).status_code == 401
+    assert client.get("/api/health").json()["login"] is True
+
+
+def test_open_demo_needs_no_login(client, monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "admin_login", False)
+    assert client.get("/api/health").json()["login"] is False
+    assert client.get("/api/admin/stats").status_code == 200
+    assert client.post("/api/login", json={"password": ""}).status_code == 200
 
 
 def test_messenger_verify(client):

@@ -69,6 +69,8 @@ class Settings(BaseSettings):
 
     # Dashboard auth (simple shared password for the demo)
     admin_password: str = "admin123"
+    # False: open demo, the dashboard needs no password (anyone with the URL can use it)
+    admin_login: bool = True
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 
 

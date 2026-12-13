@@ -1,11 +1,24 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { auth, post } from "../api";
+import { api, auth, post } from "../api";
 
 export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const nav = useNavigate();
+
+  // Open demo (server has ADMIN_LOGIN=false): go straight to the dashboard.
+  useEffect(() => {
+    api<{ login?: boolean }>("/api/health")
+      .then(async (h) => {
+        if (h.login === false) {
+          const { token } = await post<{ token: string }>("/api/login", { password: "" });
+          auth.set(token);
+          nav("/", { replace: true });
+        }
+      })
+      .catch(() => {});
+  }, [nav]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
