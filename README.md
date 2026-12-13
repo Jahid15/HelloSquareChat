@@ -6,6 +6,20 @@ An AI sales and support assistant for a Bangladeshi Facebook shop. Customers mes
 right prices and policies, answers like a shop salesperson, **takes orders**, and hands difficult
 chats to a human. Shop staff manage everything from a responsive web dashboard.
 
+## Live demo
+
+| | |
+|---|---|
+| Dashboard (no password needed) | <https://gadgetghor.147-139-190-202.sslip.io> |
+| Customer chat (try a question or a product photo) | <https://gadgetghor.147-139-190-202.sslip.io/chat> |
+| API docs | <https://gadgetghor.147-139-190-202.sslip.io/docs> |
+| Source code | <https://github.com/Jahid15/gadget-ghor-ai> |
+
+The live demo runs on an Alibaba Cloud VPS (2 vCPU, 1 GB RAM shared with another site) as a systemd
+service behind nginx with a Let's Encrypt HTTPS certificate: Python 3.12, SQLite, int8 ONNX models
+(`EMBED_BACKEND=onnx`) and `ADMIN_LOGIN=false` so reviewers can open the dashboard without a
+password. Replies are written by `claude-haiku-5-5`.
+
 > **Demo shop.** "Gadget Ghor BD" and its five products are invented for this academic project
 > (earbuds, smart watch, power bank, rechargeable fan, Bluetooth speaker). All prices, phone numbers
 > and addresses are fictional.
