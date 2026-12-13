@@ -83,7 +83,7 @@ function Checklist({ ov, schema, refresh }: { ov: Overview; schema: Schema; refr
       {adding ? (
         <div className="kb-add">
           <input autoFocus placeholder="Product name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && add()} />
-          <input placeholder="Code (optional, e.g. GG-PJ01)" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+          <input placeholder="Code (optional, e.g. HS-PJ01)" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
           {err && <p className="error tiny">{err}</p>}
           <div className="row-actions">
             <button className="primary small" disabled={!name.trim()} onClick={add}>Add product</button>

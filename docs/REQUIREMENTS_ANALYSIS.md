@@ -1,7 +1,7 @@
 # Requirements Analysis
 
 **Project:** AI-Powered Multimodal RAG-Based Customer Support and Management System for Facebook Commerce
-**System name:** Gadget Ghor AI (demo shop: Gadget Ghor BD)
+**System name:** HelloSquareChat (demo shop: HelloSquareChat)
 
 ## 1. Problem statement
 

@@ -32,9 +32,9 @@ function Shell() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="logo">GG</span>
+          <span className="logo">HS</span>
           <div>
-            <strong>Gadget Ghor</strong>
+            <strong>HelloSquareChat</strong>
             <small>AI support desk</small>
           </div>
         </div>

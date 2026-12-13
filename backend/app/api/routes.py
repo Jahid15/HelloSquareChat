@@ -26,7 +26,7 @@ def iso(dt: datetime) -> str:
 # ---------------- auth (one shared password; enough for a demo dashboard) ----------------
 
 def _token() -> str:
-    return hashlib.sha256(("gg:" + get_settings().admin_password).encode()).hexdigest()
+    return hashlib.sha256(("hsc:" + get_settings().admin_password).encode()).hexdigest()
 
 
 def require_admin(authorization: str = Header(default="")) -> None:

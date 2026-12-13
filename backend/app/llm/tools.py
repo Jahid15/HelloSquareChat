@@ -32,7 +32,7 @@ _items_schema = {
     "items": {
         "type": "object",
         "properties": {
-            "sku": {"type": "string", "description": "Variant SKU from the catalogue, e.g. GG-FN04-PIN"},
+            "sku": {"type": "string", "description": "Variant SKU from the catalogue, e.g. HS-FN04-PIN"},
             "qty": {"type": "integer", "description": "Quantity, 1 or more"},
         },
         "required": ["sku", "qty"],
@@ -86,7 +86,7 @@ TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "sku": {"type": "string", "description": "Variant SKU (e.g. GG-FN04-PIN) or product code (e.g. GG-FN04)"},
+                "sku": {"type": "string", "description": "Variant SKU (e.g. HS-FN04-PIN) or product code (e.g. HS-FN04)"},
                 "max_photos": {"type": "integer", "description": "How many photos, 1-5 (default 3)"},
             },
             "required": ["sku"],
@@ -293,7 +293,7 @@ def _why_not(m) -> str:
 
 def _order_code(db: Session) -> str:
     while True:
-        code = "GG" + "".join(random.choices(string.digits, k=6))
+        code = "HS" + "".join(random.choices(string.digits, k=6))
         if not db.scalar(select(Order).where(Order.code == code)):
             return code
 

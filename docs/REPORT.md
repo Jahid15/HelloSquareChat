@@ -71,7 +71,7 @@ with a JSON sidecar.
   text. Customer text therefore can't pretend to be shop context, and the cached prefix stays the
   same.
 - **History:** the last 12 messages as alternating turns; old pictures are summarised as
-  "[sent a photo, matched product GG-FN04]", and only the current picture is sent as an image.
+  "[sent a photo, matched product HS-FN04]", and only the current picture is sent as an image.
 - **Tools** (`llm/tools.py`, strict JSON schemas): `search_knowledge`, `quote_order`,
   `create_order`, `get_my_orders`, `cancel_order`, `save_customer_info`, `handover_to_human`.
   Delivery zones, charges, free-delivery threshold and the advance rule come from the Delivery and

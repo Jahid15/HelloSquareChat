@@ -68,7 +68,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Gadget Ghor AI Support", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="HelloSquareChat AI Support", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
@@ -88,4 +88,4 @@ app.mount("/media", StaticFiles(directory=settings.data_dir), name="media")
 
 @app.get("/")
 def root():
-    return {"service": "Gadget Ghor AI Support", "docs": "/docs", "health": "/api/health"}
+    return {"service": "HelloSquareChat AI Support", "docs": "/docs", "health": "/api/health"}

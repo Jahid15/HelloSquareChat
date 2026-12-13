@@ -22,8 +22,8 @@ SECTIONS = [
         "key": "shop", "title": "Shop profile", "icon": "🏪",
         "description": "Who you are. The bot uses this to introduce the shop and answer 'where are you?', 'are you real?'.",
         "fields": [
-            f("name", "Shop name (English)", required=True, placeholder="Gadget Ghor BD"),
-            f("name_bn", "Shop name (Bangla)", recommended=True, placeholder="গ্যাজেট ঘর"),
+            f("name", "Shop name (English)", required=True, placeholder="HelloSquareChat"),
+            f("name_bn", "Shop name (Bangla)", recommended=True, placeholder="হ্যালোস্কয়ার চ্যাট"),
             f("tagline", "Tagline", placeholder="Original gadgets, cash on delivery all over Bangladesh"),
             f("about", "About the shop", "textarea", recommended=True,
               help="2-4 lines: what you sell, since when, why customers should trust you."),
@@ -210,10 +210,10 @@ SECTIONS = [
         "key": "support", "title": "Bot behaviour & support", "icon": "🤖",
         "description": "How the AI talks, and when it must call a human.",
         "fields": [
-            f("bot_name", "Assistant name", placeholder="Ghor Assistant"),
+            f("bot_name", "Assistant name", placeholder="HelloSquare Assistant"),
             f("tone", "Tone", "select", required=True,
               options=["Friendly and respectful (apni)", "Formal", "Casual (tumi)"]),
-            f("greeting", "Greeting for new customers", "textarea", placeholder="Assalamu alaikum! Gadget Ghor e apnake shagotom..."),
+            f("greeting", "Greeting for new customers", "textarea", placeholder="Assalamu alaikum! HelloSquareChat e apnake shagotom..."),
             f("disclose_ai", "Tell customers they are chatting with an AI assistant", "bool", recommended=True),
             f("human_hours", "When humans reply", required=True, placeholder="10 AM - 10 PM"),
             f("response_promise", "Human response time promise", placeholder="Within 1 hour during business hours"),

@@ -1,17 +1,17 @@
 {
   "shop": {
-    "name": "Gadget Ghor BD",
-    "name_bn": "গ্যাজেট ঘর",
+    "name": "HelloSquareChat",
+    "name_bn": "হ্যালোস্কয়ার চ্যাট",
     "tagline": "Original gadgets, cash on delivery all over Bangladesh",
     "phone": "01700-000000",
-    "facebook_page": "fb.com/gadgetghorbd (demo)",
+    "facebook_page": "fb.com/hellosquarechat (demo)",
     "address": "Shop 42, Level 3, Eastern Plaza, Hatirpool, Dhaka (demo address)",
     "business_hours": "Every day 10:00 AM - 10:00 PM (Friday 3:00 PM - 10:00 PM)",
     "note": "Imaginary demo shop created for an academic project. All products, prices and contacts are fictional."
   },
   "products": [
     {
-      "sku": "GG-EB01",
+      "sku": "HS-EB01",
       "name": "AirBeat Pro TWS Earbuds",
       "name_bn": "এয়ারবিট প্রো ওয়্যারলেস ইয়ারবাড",
       "category": "Audio",
@@ -34,7 +34,7 @@
       "visual_description": "Small white or black glossy oval charging case with two stem-style earbuds inside, LED dot on the front."
     },
     {
-      "sku": "GG-SW02",
+      "sku": "HS-SW02",
       "name": "FitPulse S8 Smart Watch",
       "name_bn": "ফিটপালস এস৮ স্মার্ট ওয়াচ",
       "category": "Wearable",
@@ -57,7 +57,7 @@
       "visual_description": "Square black rectangular watch face with rounded corners, silicone strap, colorful watch face on screen, side crown button."
     },
     {
-      "sku": "GG-PB03",
+      "sku": "HS-PB03",
       "name": "PowerMax 20000mAh Power Bank",
       "name_bn": "পাওয়ারম্যাক্স ২০০০০ এমএএইচ পাওয়ার ব্যাংক",
       "category": "Charging",
@@ -80,7 +80,7 @@
       "visual_description": "Thick black rectangular brick with matte finish, small digital percentage display on the front, ports on the top edge."
     },
     {
-      "sku": "GG-FN04",
+      "sku": "HS-FN04",
       "name": "BreezeMini Rechargeable Fan",
       "name_bn": "ব্রিজমিনি রিচার্জেবল ফ্যান",
       "category": "Home",
@@ -102,7 +102,7 @@
       "visual_description": "Round pastel mint-green fan with white blades behind a round grille, foldable stand base, small and portable."
     },
     {
-      "sku": "GG-SP05",
+      "sku": "HS-SP05",
       "name": "BoomBox X3 Bluetooth Speaker",
       "name_bn": "বুমবক্স এক্স৩ ব্লুটুথ স্পিকার",
       "category": "Audio",

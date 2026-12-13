@@ -189,7 +189,7 @@ def _next_code(db) -> str:
 def create_product(body: NewProductIn, db: Session = Depends(get_db)):
     code = (body.code or "").strip().upper() or _next_code(db)
     if not CODE_RE.match(code):
-        raise HTTPException(400, "Code: 2-24 capital letters, digits or '-', e.g. GG-EB01")
+        raise HTTPException(400, "Code: 2-24 capital letters, digits or '-', e.g. HS-EB01")
     if db.scalar(select(KbProduct).where(KbProduct.code == code)):
         raise HTTPException(400, f"Product code {code} already exists")
     sort = (db.scalar(select(KbProduct.sort).order_by(KbProduct.sort.desc()).limit(1)) or 0) + 1

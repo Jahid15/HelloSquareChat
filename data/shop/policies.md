@@ -1,4 +1,4 @@
-# Gadget Ghor BD — Business Policies
+# HelloSquareChat — Business Policies
 
 ## Delivery charge
 - Inside Dhaka city: 70 Taka. Delivery in 1-2 working days.

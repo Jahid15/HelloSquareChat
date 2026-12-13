@@ -10,10 +10,10 @@ interface SessionUsage {
 }
 
 function sessionId() {
-  let s = localStorage.getItem("gg_chat_session");
+  let s = localStorage.getItem("hsc_chat_session");
   if (!s) {
     s = `web-${crypto.randomUUID().slice(0, 8)}`;
-    localStorage.setItem("gg_chat_session", s);
+    localStorage.setItem("hsc_chat_session", s);
   }
   return s;
 }
@@ -85,7 +85,7 @@ export default function TestChat() {
   }
 
   function newChat() {
-    localStorage.removeItem("gg_chat_session");
+    localStorage.removeItem("hsc_chat_session");
     setSid(sessionId());
     setMsgs([]);
     setPending([]);
@@ -96,9 +96,9 @@ export default function TestChat() {
     <div className="chat-page">
       <div className="chat-window">
         <header className="chat-head">
-          <span className="logo">GG</span>
+          <span className="logo">HS</span>
           <div>
-            <strong>Gadget Ghor BD</strong>
+            <strong>HelloSquareChat</strong>
             <small>
               {usage && usage.total.calls > 0
                 ? `This chat: ${usd(usage.total.cost_usd)} · ${usage.total.replies} AI replies · ${tok(usage.total.input + usage.total.cache_read + usage.total.cache_write)} tokens in · ${tok(usage.total.output)} out`

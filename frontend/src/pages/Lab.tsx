@@ -12,7 +12,7 @@ import TraceModal from "../lab/TraceModal";
 type Panel = { type: "trace"; id: number } | { type: "compare"; msgId: number } | null;
 interface Saved { base: string; lanes: Lane[] }
 
-const LANES_KEY = "gg_lab_lanes";
+const LANES_KEY = "hsc_lab_lanes";
 const newBase = () => `lab-${crypto.randomUUID().slice(0, 8)}`;
 const makeLanes = (picks: ModelChoice[], base = newBase()): Saved =>
   ({ base, lanes: picks.map((choice, i) => ({ choice, sid: picks.length === 1 ? base : `${base}-${i + 1}` })) });
@@ -23,7 +23,7 @@ function savedLanes(): Saved | null {
     const s = localStorage.getItem(LANES_KEY);
     if (s) return JSON.parse(s);
     // older version: one session + one model
-    const sid = localStorage.getItem("gg_lab_session"), model = localStorage.getItem("gg_lab_model");
+    const sid = localStorage.getItem("hsc_lab_session"), model = localStorage.getItem("hsc_lab_model");
     if (sid && model) return { base: sid, lanes: [{ sid, choice: JSON.parse(model) }] };
   } catch { /* ignore broken storage */ }
   return null;

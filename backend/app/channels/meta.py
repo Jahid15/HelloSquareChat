@@ -24,7 +24,7 @@ from ..services.chat import Incoming, get_conversation, handle_incoming
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks", tags=["meta"])
 
-BOT_TAG = "gg-bot"          # metadata we attach to our own Messenger sends
+BOT_TAG = "hsc-bot"          # metadata we attach to our own Messenger sends
 _seen: OrderedDict[str, None] = OrderedDict()  # Meta retries webhooks: drop duplicates
 # Uploaded product photos are reused: Messenger attachment ids never expire, WhatsApp media ids last 30 days.
 _attachment_ids: dict[tuple[str, str, int], str] = {}
@@ -179,7 +179,7 @@ async def _process_messenger(event: dict) -> None:
     if msg.get("is_echo"):
         # A message sent from our Page. If it isn't from this bot, a human replied in
         # Meta Business Suite / Page inbox: record it and pause the bot for this customer.
-        if msg.get("metadata", "").startswith("gg-"):
+        if msg.get("metadata", "").startswith("hsc-"):
             return
         customer_id = event["recipient"]["id"]
         with SessionLocal() as db:
@@ -325,7 +325,7 @@ async def whatsapp_webhook(request: Request, bg: BackgroundTasks):
 async def send_to_customer(channel: str, external_id: str, text: str) -> None:
     """Used by the dashboard when a human agent replies."""
     if channel == "messenger":
-        await messenger_send(external_id, text, tag="gg-dashboard")
+        await messenger_send(external_id, text, tag="hsc-dashboard")
     elif channel == "whatsapp":
         await whatsapp_send(external_id, text)
     # web: the web chat polls the conversation, nothing to push

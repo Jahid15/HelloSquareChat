@@ -4,7 +4,7 @@ export const API_URL: string = import.meta.env.VITE_API_URL ?? "";
 
 export const media = (path?: string | null) => (path ? `${API_URL}${path}` : "");
 
-const tokenKey = "gg_token";
+const tokenKey = "hsc_token";
 export const auth = {
   get: () => localStorage.getItem(tokenKey),
   set: (t: string) => localStorage.setItem(tokenKey, t),

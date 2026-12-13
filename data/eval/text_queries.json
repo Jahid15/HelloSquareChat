@@ -3,28 +3,28 @@
   "q": "earbuds er dam koto?",
   "lang": "banglish",
   "expect": [
-   "product-GG-EB01"
+   "product-HS-EB01"
   ]
  },
  {
   "q": "ইয়ারবাডের দাম কত?",
   "lang": "bangla",
   "expect": [
-   "product-GG-EB01"
+   "product-HS-EB01"
   ]
  },
  {
   "q": "How much is the wireless earphone?",
   "lang": "english",
   "expect": [
-   "product-GG-EB01"
+   "product-HS-EB01"
   ]
  },
  {
   "q": "smart watch e ki call kora jay?",
   "lang": "banglish",
   "expect": [
-   "product-GG-SW02",
+   "product-HS-SW02",
    "faq-8"
   ]
  },
@@ -32,7 +32,7 @@
   "q": "ঘড়ি দিয়ে কি কথা বলা যায়?",
   "lang": "bangla",
   "expect": [
-   "product-GG-SW02",
+   "product-HS-SW02",
    "faq-8"
   ]
  },
@@ -41,7 +41,7 @@
   "lang": "english",
   "expect": [
    "faq-9",
-   "product-GG-SW02"
+   "product-HS-SW02"
   ]
  },
  {
@@ -49,7 +49,7 @@
   "lang": "banglish",
   "expect": [
    "faq-10",
-   "product-GG-PB03"
+   "product-HS-PB03"
   ]
  },
  {
@@ -57,7 +57,7 @@
   "lang": "bangla",
   "expect": [
    "faq-11",
-   "product-GG-PB03"
+   "product-HS-PB03"
   ]
  },
  {
@@ -65,7 +65,7 @@
   "lang": "banglish",
   "expect": [
    "faq-12",
-   "product-GG-FN04"
+   "product-HS-FN04"
   ]
  },
  {
@@ -73,7 +73,7 @@
   "lang": "bangla",
   "expect": [
    "faq-12",
-   "product-GG-FN04"
+   "product-HS-FN04"
   ]
  },
  {
@@ -81,14 +81,14 @@
   "lang": "english",
   "expect": [
    "faq-14",
-   "product-GG-SP05"
+   "product-HS-SP05"
   ]
  },
  {
   "q": "speaker e memory card chole?",
   "lang": "banglish",
   "expect": [
-   "product-GG-SP05",
+   "product-HS-SP05",
    "faq-14"
   ]
  },
@@ -157,7 +157,7 @@
   "q": "What is the warranty on the power bank?",
   "lang": "english",
   "expect": [
-   "product-GG-PB03",
+   "product-HS-PB03",
    "section-warranty"
   ]
  },

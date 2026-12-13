@@ -34,8 +34,8 @@ export default function Login() {
   return (
     <div className="login-wrap">
       <form className="card login" onSubmit={submit}>
-        <span className="logo big">GG</span>
-        <h1>Gadget Ghor support desk</h1>
+        <span className="logo big">HS</span>
+        <h1>HelloSquareChat support desk</h1>
         <p className="muted">Sign in to manage conversations, orders and customers.</p>
         <label>
           Password

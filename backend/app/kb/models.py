@@ -21,7 +21,7 @@ class KbSection(Base):
 class KbProduct(Base):
     __tablename__ = "kb_products"
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)  # e.g. GG-FN04; variant SKUs start with it
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)  # e.g. HS-FN04; variant SKUs start with it
     data: Mapped[dict] = mapped_column(JSON, default=dict)  # fields + options + variants (see schema.PRODUCT_FIELDS)
     review: Mapped[dict] = mapped_column(JSON, default=dict)
     answers: Mapped[list] = mapped_column(JSON, default=list)

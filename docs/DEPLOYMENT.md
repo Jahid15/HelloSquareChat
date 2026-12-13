@@ -55,8 +55,8 @@ to the server's public IP:
 ## 3. Get the code and configuration onto the server
 
 ```bash
-git clone https://github.com/Jahid15/HelloSquareChat.git /opt/gadgetghor
-cd /opt/gadgetghor
+git clone https://github.com/Jahid15/HelloSquareChat.git /opt/hellosquarechat
+cd /opt/hellosquarechat
 
 cp deploy/.env.example deploy/.env       # IMAGE_PREFIX, DOMAIN, POSTGRES_PASSWORD
 cp backend/.env.example backend/.env     # ANTHROPIC_API_KEY, ADMIN_PASSWORD, META_* keys
@@ -74,7 +74,7 @@ public in GitHub → Packages → Package settings.
 ## 4. Start
 
 ```bash
-cd /opt/gadgetghor
+cd /opt/hellosquarechat
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env pull
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs -f backend
@@ -87,7 +87,7 @@ Then open `https://<DOMAIN>` (dashboard) and `https://<DOMAIN>/chat` (test chat)
 ## 5. Update
 
 ```bash
-cd /opt/gadgetghor && git pull
+cd /opt/hellosquarechat && git pull
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env pull
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d
 ```

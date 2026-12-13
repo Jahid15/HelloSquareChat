@@ -68,7 +68,7 @@ def speaker(d, c, rnd):
     d.arc([150, 110, 362, 230], 180, 360, fill=(20, 20, 20), width=10)
 
 
-DRAW = {"GG-EB01": (earbuds, 2), "GG-SW02": (watch, 3), "GG-PB03": (powerbank, 2), "GG-FN04": (fan, 3), "GG-SP05": (speaker, 3)}
+DRAW = {"HS-EB01": (earbuds, 2), "HS-SW02": (watch, 3), "HS-PB03": (powerbank, 2), "HS-FN04": (fan, 3), "HS-SP05": (speaker, 3)}
 
 
 def render(sku: str, seed: int) -> Image.Image:

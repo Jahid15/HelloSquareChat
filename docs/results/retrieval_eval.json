@@ -34,14 +34,14 @@
       {
         "q": "ঘড়ি দিয়ে কি কথা বলা যায়?",
         "expected": [
-          "product-GG-SW02",
+          "product-HS-SW02",
           "faq-8"
         ],
         "got": [
           "section-support",
           "section-shop",
           "section-offers",
-          "product-GG-EB01"
+          "product-HS-EB01"
         ]
       },
       {
@@ -62,10 +62,10 @@
           "section-payment"
         ],
         "got": [
-          "product-GG-EB01",
+          "product-HS-EB01",
           "section-cancellation",
           "faq-5",
-          "product-GG-FN04"
+          "product-HS-FN04"
         ]
       },
       {

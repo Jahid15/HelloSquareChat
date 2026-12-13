@@ -1,5 +1,5 @@
 # Production on the Alibaba Cloud server (1 GB RAM). Images are built by GitHub Actions.
-#   cd /opt/gadgetghor && docker compose -f deploy/docker-compose.prod.yml up -d
+#   cd /opt/hellosquarechat && docker compose -f deploy/docker-compose.prod.yml up -d
 # Needs: deploy/.env (IMAGE_PREFIX, DOMAIN, POSTGRES_PASSWORD) and backend/.env (keys).
 services:
   db:

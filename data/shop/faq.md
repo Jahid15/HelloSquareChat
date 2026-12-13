@@ -1,4 +1,4 @@
-# Gadget Ghor BD — Frequently Asked Questions
+# HelloSquareChat — Frequently Asked Questions
 
 ## Are the products original?
 Yes. We sell only the brands listed on our page, checked before dispatch. Every product comes with the box and the warranty written on the product.

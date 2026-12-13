@@ -20,7 +20,7 @@ def test_lab_chat_records_breakdown(client, admin):
 
 def test_lab_photo_breakdown(client, admin):
     from app.config import get_settings
-    f = next((get_settings().data_dir / "eval" / "images" / "GG-FN04").iterdir())
+    f = next((get_settings().data_dir / "eval" / "images" / "HS-FN04").iterdir())
     r = client.post("/api/admin/lab/chat", data={"session_id": "lab-2", "text": ""},
                     files={"image": (f.name, f.read_bytes(), "image/jpeg")}, headers=admin).json()
     t = client.get(f"/api/admin/traces/{r['message_id']}", headers=admin).json()

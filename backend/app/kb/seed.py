@@ -21,12 +21,12 @@ log = logging.getLogger(__name__)
 
 DEMO_SECTIONS = {
     "shop": {
-        "name": "Gadget Ghor BD", "name_bn": "গ্যাজেট ঘর",
+        "name": "HelloSquareChat", "name_bn": "হ্যালোস্কয়ার চ্যাট",
         "tagline": "Original gadgets, cash on delivery all over Bangladesh",
         "about": "Imaginary demo shop for an academic project. Sells everyday gadgets (earbuds, smart watches, "
                  "power banks, fans, speakers) through Facebook and WhatsApp.",
         "categories": ["Audio", "Wearable", "Power", "Home"],
-        "facebook_page": "fb.com/gadgetghorbd (demo)", "whatsapp": "01700-000000", "hotline": "01700-000000",
+        "facebook_page": "fb.com/hellosquarechat (demo)", "whatsapp": "01700-000000", "hotline": "01700-000000",
         "physical_store": True,
         "address": "Shop 42, Level 3, Eastern Plaza, Hatirpool, Dhaka (demo address)",
         "business_hours": "Every day 10:00 AM - 10:00 PM (Friday 3:00 PM - 10:00 PM)",

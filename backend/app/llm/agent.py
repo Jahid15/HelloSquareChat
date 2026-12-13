@@ -264,7 +264,7 @@ def _openai(db, conv, history, text, images, context, cfg: ChatConfig, tr: Trace
                  "as a system message just before the customer's turn", tools, {**params, "base_url": cfg.base_url})
     headers = {"Authorization": f"Bearer {cfg.api_key}"} if cfg.api_key else {}
     if cfg.provider == "openrouter":  # app attribution shown in the OpenRouter dashboard
-        headers.update({"HTTP-Referer": "https://github.com/gadget-ghor-bd", "X-Title": "Gadget Ghor AI Support"})
+        headers.update({"HTTP-Referer": "https://github.com/Jahid15/HelloSquareChat", "X-Title": "HelloSquareChat AI Support"})
     result = AgentResult(text="")
     with httpx.Client(timeout=120) as http:
         for n in range(1, MAX_TOOL_ROUNDS + 1):
