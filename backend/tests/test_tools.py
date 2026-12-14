@@ -142,3 +142,34 @@ def test_usage_ledger_api(client, admin):
     one = client.get("/api/admin/usage/conversation/999", headers=admin).json()
     assert one["messages"]["12345"]["context"] == 9200
     assert client.get("/api/admin/usage").status_code == 401
+
+
+def test_fraud_check_reported_number_pays_in_advance(db):
+    from app.kb.models import KbSection
+    from app.models import FraudReport
+    pay = db.query(KbSection).filter_by(key="payment").one()
+    pay.data = {**pay.data, "fraud_check": True, "reported_advance": "Full payment in advance"}
+    db.add(FraudReport(phone="01811111111", reason="refused parcel"))
+    db.commit()
+    c = _conv(db, "fraud-test")
+    items = [{"sku": "HS-EB01-BLA", "qty": 1}]
+    clean = run_tool("quote_order", {"items": items, "delivery_zone": "inside_dhaka", "phone": "01822222222"}, db, c)
+    assert clean["advance_needed"] == 0
+    q = run_tool("quote_order", {"items": items, "delivery_zone": "inside_dhaka", "phone": "+8801811111111"}, db, c)
+    assert q["advance_needed"] == q["total"] == 1520 and "delivery report" in q["payment_terms"]
+    o = run_tool("create_order", {"items": items, "delivery_zone": "inside_dhaka", "customer_name": "Test",
+                                  "phone": "01811111111", "address": "House 1, Road 2, Dhanmondi, Dhaka",
+                                  "payment_method": "cod"}, db, c)
+    assert o["advance_needed"] == 1520
+    pay.data = {k: v for k, v in pay.data.items() if k not in ("fraud_check", "reported_advance")}
+    db.commit()
+
+
+def test_fraud_report_api(client, admin):
+    r = client.post("/api/admin/fraud-reports", json={"phone": "০১৯১১১১১১১১", "reason": "fake order"}, headers=admin)
+    assert r.status_code == 200 and r.json()["phone"] == "01911111111"
+    chk = client.get("/api/admin/fraud-check", params={"phone": "01911111111"}, headers=admin).json()
+    assert chk["reported"] and "fake order" in chk["reasons"][0]
+    assert client.post("/api/admin/fraud-reports", json={"phone": "123"}, headers=admin).status_code == 400
+    client.delete(f"/api/admin/fraud-reports/{r.json()['id']}", headers=admin)
+    assert not client.get("/api/admin/fraud-check", params={"phone": "01911111111"}, headers=admin).json()["reported"]

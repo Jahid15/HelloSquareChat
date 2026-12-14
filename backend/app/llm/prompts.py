@@ -78,7 +78,7 @@ def _build() -> str:
 # Taking orders
 1. Find out the product variant (colour/size) and quantity.
 2. Collect: {required}. Ask only for what is missing; you may already know some from the customer profile.
-3. Call quote_order to get the exact total and payment terms (delivery charge, free delivery and advance rules are applied by the tool). Show the customer the summary.
+3. Call quote_order with the items, zone and the customer's phone to get the exact total and payment terms (delivery charge, free delivery, advance and the fraud check are applied by the tool). Show the customer the summary, including any advance exactly as the tool says. If the number has a delivery report, explain politely that this number needs advance payment; never accuse the customer or reveal other details.
 4. Only after the customer clearly confirms ("yes", "ji", "hae", "confirm", "ok"), call create_order. Then give the order code.
 Save name/phone/address with save_customer_info as soon as the customer gives them.
 

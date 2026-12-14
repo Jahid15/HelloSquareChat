@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, Channel, taka } from "../api";
 import { usePoll } from "../usePoll";
@@ -6,6 +6,62 @@ import { usePoll } from "../usePoll";
 interface Row {
   id: number; name: string | null; phone: string | null; channel: Channel; district: string | null;
   tags: string[]; orders: number; spent: number; conversation_id: number | null; created_at: string;
+}
+
+interface Report { id: number; phone: string; reason: string | null; created_at: string }
+interface Check { phone: string; reported: boolean; reasons: string[] }
+
+/** Numbers reported for refusing parcels or fake orders: the bot asks them to pay in advance. */
+function FraudReports() {
+  const { data, refresh: reload } = usePoll(() => api<Report[]>("/api/admin/fraud-reports"), 30000);
+  const [phone, setPhone] = useState("");
+  const [reason, setReason] = useState("");
+  const [check, setCheck] = useState<Check | null>(null);
+  const [err, setErr] = useState("");
+
+  const run = async (fn: () => Promise<void>) => {
+    setErr("");
+    try { await fn(); } catch (e) { setErr((e as Error).message); }
+  };
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    run(async () => {
+      await api("/api/admin/fraud-reports", { method: "POST", body: JSON.stringify({ phone, reason }) });
+      setPhone(""); setReason(""); setCheck(null); reload();
+    });
+  };
+  const test = () => run(async () => setCheck(await api<Check>(`/api/admin/fraud-check?phone=${encodeURIComponent(phone)}`)));
+  const remove = (id: number) => run(async () => {
+    await api(`/api/admin/fraud-reports/${id}`, { method: "DELETE" });
+    reload();
+  });
+
+  return (
+    <details className="card extra" style={{ marginBottom: "1rem" }}>
+      <summary><strong>Fraud check</strong> <span className="muted small">
+        ({data?.length ?? 0} reported numbers; they must pay in advance. Returned orders count too.)</span></summary>
+      <form onSubmit={add} style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
+        <input placeholder="01XXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+        <input placeholder="Reason (e.g. refused parcel 12 Dec)" value={reason} onChange={(e) => setReason(e.target.value)}
+          style={{ flex: 1, minWidth: "12rem" }} />
+        <button type="button" className="ghost" onClick={test} disabled={!phone}>Check number</button>
+        <button type="submit">Report number</button>
+      </form>
+      {err && <p className="danger small">{err}</p>}
+      {check && <p className={check.reported ? "danger small" : "muted small"}>
+        {check.phone}: {check.reported ? `reported. ${check.reasons.join("; ")}` : "no reports, cash on delivery is fine."}</p>}
+      {!!data?.length && <table className="table" style={{ marginTop: "0.75rem" }}>
+        <thead><tr><th>Phone</th><th>Reason</th><th>Reported</th><th /></tr></thead>
+        <tbody>{data.map((r) => (
+          <tr key={r.id}>
+            <td data-label="Phone">{r.phone}</td>
+            <td data-label="Reason">{r.reason ?? "—"}</td>
+            <td data-label="Reported">{new Date(r.created_at).toLocaleDateString("en-GB")}</td>
+            <td data-label=""><button className="ghost" onClick={() => remove(r.id)}>Remove</button></td>
+          </tr>))}</tbody>
+      </table>}
+    </details>
+  );
 }
 
 export default function Customers() {
@@ -20,6 +76,7 @@ export default function Customers() {
         <h1>Customers</h1>
         <input className="search" placeholder="Search name, phone, district" value={q} onChange={(e) => setQ(e.target.value)} />
       </header>
+      <FraudReports />
       <div className="table-wrap">
         <table className="table">
           <thead>

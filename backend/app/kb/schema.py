@@ -96,6 +96,11 @@ SECTIONS = [
               options=["Transaction ID", "Last 4 digits of sender number", "Screenshot", "Sender number"]),
             f("payment_confirmation", "How fast an advance is confirmed", placeholder="Within 30 minutes during business hours"),
             f("cod_fee_note", "Who pays the courier's COD fee", "textarea", placeholder="Included in the delivery charge"),
+            f("fraud_check", "Fraud check: reported numbers must pay in advance", "bool", recommended=True,
+              help="Before an order, the phone number is checked against the fraud list (Customers page) and "
+                   "earlier returned / refused orders."),
+            f("reported_advance", "Advance for a reported number", "select",
+              options=["Full payment in advance", "Delivery charge in advance"]),
         ],
     },
     {

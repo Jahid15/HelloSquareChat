@@ -26,3 +26,5 @@ data/shop/frames/
 *.db-wal
 *.log
 data/catalog/
+*.db.bak-*
+data/_backup/

@@ -12,6 +12,7 @@ from ..kb import catalog, storage
 from ..kb.models import KbProduct
 from ..models import Conversation, Customer, Order
 from ..rag.index import search_text
+from ..services import fraud
 
 ATTACH_KEY = "_attach"  # tool results carry file paths to send under this key; never shown to the model
 DETAIL_KEY = "_detail"  # extra explanation for the breakdown view; never shown to the model
@@ -54,10 +55,11 @@ TOOLS = [
     },
     {
         "name": "quote_order",
-        "description": "Calculate the exact price of an order (items + delivery charge, free delivery rule). No order is created. Use before asking the customer to confirm.",
+        "description": "Calculate the exact price of an order (items + delivery charge, free delivery rule, advance payment). No order is created. Use before asking the customer to confirm. Pass the customer's phone when you have it: the fraud check may require an advance.",
         "input_schema": {
             "type": "object",
-            "properties": {"items": _items_schema, "delivery_zone": _zone},
+            "properties": {"items": _items_schema, "delivery_zone": _zone,
+                           "phone": {"type": "string", "description": "Customer's mobile number, for the fraud check"}},
             "required": ["items", "delivery_zone"],
             "additionalProperties": False,
         },
@@ -181,7 +183,7 @@ def _resolve(db: Session, sku: str) -> tuple:
     raise ToolError(f"Unknown SKU {sku}. Valid variant SKUs: {valid}.")
 
 
-def _quote(db: Session, items: list[dict], zone: str) -> dict:
+def _quote(db: Session, items: list[dict], zone: str, phone: str | None = None) -> dict:
     if not items:
         raise ToolError("No items given.")
     zones = zone_ids(db)
@@ -211,7 +213,8 @@ def _quote(db: Session, items: list[dict], zone: str) -> dict:
     delivery = 0 if free_from and subtotal >= float(free_from) else int(z["charge"]) + extra
     total = subtotal + delivery
     first = next(iter(zones)) == zone
-    advance, terms = catalog.advance_for(db, z, total, delivery, first)
+    report = fraud.check(db, phone) if phone and PHONE_RE.match(phone) else {"reported": False, "reasons": []}
+    advance, terms = catalog.advance_for(db, z, total, delivery, first, report["reported"])
     return {
         "items": lines,
         "subtotal": subtotal,
@@ -221,6 +224,7 @@ def _quote(db: Session, items: list[dict], zone: str) -> dict:
         "delivery_days": z.get("days"),
         "advance_needed": advance,
         "payment_terms": terms,
+        DETAIL_KEY: {"fraud_check": report} if phone else {},
     }
 
 
@@ -305,7 +309,7 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
         return {"results": [{"id": h["id"], "text": h["text"]} for h in search_text(args["query"], 4)]}
 
     if name == "quote_order":
-        return _quote(db, args["items"], args["delivery_zone"])
+        return _quote(db, args["items"], args["delivery_zone"], normalize_phone(args.get("phone") or "") or None)
 
     if name == "create_order":
         phone = normalize_phone(args["phone"])
@@ -313,12 +317,15 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
             raise ToolError(f"Phone '{args['phone']}' is not a valid 11-digit Bangladeshi mobile number. Ask again.")
         if len(args["address"].strip()) < 10:
             raise ToolError("Address is too short. Ask for house/road, area/thana and district.")
-        q = _quote(db, args["items"], args["delivery_zone"])
+        q = _quote(db, args["items"], args["delivery_zone"], phone)
+        note = args.get("note")
+        if q["advance_needed"]:
+            note = " | ".join(x for x in (note, f"Advance needed: {q['advance_needed']} Tk before dispatch") if x)
         order = Order(
             code=_order_code(db), customer_id=cust.id, items=q["items"], subtotal=q["subtotal"],
             delivery_charge=q["delivery_charge"], total=q["total"], delivery_zone=q["delivery_zone"],
             customer_name=args["customer_name"].strip(), phone=phone, address=args["address"].strip(),
-            payment_method=args.get("payment_method", "cod"), note=args.get("note"), status="pending",
+            payment_method=args.get("payment_method", "cod"), note=note, status="pending",
         )
         for it in q["items"]:
             catalog.adjust_stock(db, it["sku"], -it["qty"])
@@ -326,7 +333,8 @@ def run_tool(name: str, args: dict, db: Session, conv: Conversation) -> dict:
         cust.phone, cust.address = phone, order.address
         db.add(order)
         db.flush()
-        return {"order_code": order.code, "total": order.total, "status": order.status, "payment_terms": q["payment_terms"]}
+        return {"order_code": order.code, "total": order.total, "status": order.status,
+                "advance_needed": q["advance_needed"], "payment_terms": q["payment_terms"], DETAIL_KEY: q[DETAIL_KEY]}
 
     if name == "send_product_photos":
         p, v, photos, detail = pick_photos(db, args["sku"], args.get("max_photos") or 3)

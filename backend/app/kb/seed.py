@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import shutil
+from pathlib import Path
 
 from sqlalchemy import func, select
 
@@ -83,8 +84,8 @@ DEMO_SECTIONS = {
 }
 
 
-def _faq_items() -> list[dict]:
-    path = get_settings().data_dir / "shop" / "faq.md"
+def _faq_items(shop_dir: Path) -> list[dict]:
+    path = shop_dir / "faq.md"
     if not path.exists():
         return []
     parts = re.split(r"^## +", path.read_text(encoding="utf-8"), flags=re.M)[1:]
@@ -95,46 +96,61 @@ def _faq_items() -> list[dict]:
     return out
 
 
-def seed_kb() -> bool:
+def import_shop(db, shop_dir: Path, sections: dict) -> None:
+    """Writes a shop into an EMPTY knowledge base: policy sections, FAQ (faq.md), products
+    (products.json) and their photos/videos (media/<CODE>/, shared by every variant).
+    The media worker checks the files afterwards; then the vector database can be built."""
     s = get_settings()
+    src = shop_dir / "products.json"
+    shop = json.loads(src.read_text(encoding="utf-8")) if src.exists() else {"products": []}
+    for key, data in sections.items():
+        db.add(KbSection(key=key, data=data))
+    db.add(KbSection(key="faq", data={"items": _faq_items(shop_dir)}))
+
+    for i, p in enumerate(shop["products"]):
+        colors = p.get("colors") or []
+        options = [{"name": "Color", "values": colors}] if colors else []
+        variants = make_variants(p["sku"], options, [])
+        per = (p.get("stock", 0) // max(len(variants), 1))
+        for v in variants:
+            v.update(price=p["price"], regular_price=p.get("regular_price"), stock=per)
+        specs = p.get("specs") or {}
+        specs = specs if isinstance(specs, list) else [{"label": k, "value": v} for k, v in specs.items()]
+        data = {
+            "name": p["name"], "name_bn": p.get("name_bn"), "status": "active", "category": p.get("category"),
+            "grade": p.get("grade", "Imported non-brand"),
+            "short_description": p.get("short_description") or p.get("description", "").split(". ")[0] + ".",
+            "description": p.get("description", "") + (" Looks like: " + p["visual_description"]
+                                                       if p.get("visual_description") else ""),
+            "aliases": p.get("aliases") or [], "specs": specs, "warranty": p.get("warranty"),
+            "returnable": p.get("returnable", True), "options": options, "variants": variants,
+        }
+        for k in ("brand", "model", "in_box", "usage", "weight_kg", "extra_delivery_charge", "custom_fields", "notes"):
+            if p.get(k) not in (None, "", []):
+                data[k] = p[k]
+        row = KbProduct(code=p["sku"], data=data, sort=i)
+        db.add(row)
+        db.flush()
+        folder = shop_dir / "media" / p["sku"]
+        files = sorted(f for f in folder.iterdir() if storage.kind_for(f.name) in ("image", "video")) \
+            if folder.exists() else []
+        for f in files:
+            kind = storage.kind_for(f.name)
+            dest = storage.dest_path(row, None, kind, f.name)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, dest)
+            db.add(KbMedia(product_id=row.id, variant_id=None, kind=kind, original_name=f.name,
+                           path=storage.rel(dest), sha256=storage.sha256_file(dest), size=dest.stat().st_size,
+                           status="queued", stage="waiting",
+                           checks={"demo_placeholder": True} if f.name.startswith("placeholder_") else {}))
+    bump_version(db)
+
+
+def seed_kb() -> bool:
     with SessionLocal() as db:
         if db.scalar(select(func.count()).select_from(KbProduct)) or db.scalar(select(func.count()).select_from(KbSection)):
             return False
-        src = s.data_dir / "shop" / "products.json"
-        shop = json.loads(src.read_text(encoding="utf-8")) if src.exists() else {"products": []}
-        for key, data in DEMO_SECTIONS.items():
-            db.add(KbSection(key=key, data=data))
-        db.add(KbSection(key="faq", data={"items": _faq_items()}))
-
-        for i, p in enumerate(shop["products"]):
-            colors = p.get("colors") or []
-            options = [{"name": "Color", "values": colors}] if colors else []
-            variants = make_variants(p["sku"], options, [])
-            per = (p.get("stock", 0) // max(len(variants), 1))
-            for v in variants:
-                v.update(price=p["price"], regular_price=p.get("regular_price"), stock=per)
-            specs = [{"label": k, "value": v} for k, v in (p.get("specs") or {}).items()]
-            data = {
-                "name": p["name"], "name_bn": p.get("name_bn"), "status": "active", "category": p.get("category"),
-                "grade": "Imported non-brand", "short_description": p.get("description", "").split(". ")[0] + ".",
-                "description": p.get("description", "") + (" Looks like: " + p["visual_description"]
-                                                           if p.get("visual_description") else ""),
-                "aliases": p.get("aliases") or [], "specs": specs, "warranty": p.get("warranty"),
-                "returnable": True, "options": options, "variants": variants,
-            }
-            row = KbProduct(code=p["sku"], data=data, sort=i)
-            db.add(row)
-            db.flush()
-            # Demo photos are shared by every colour (they are generated placeholders).
-            folder = s.data_dir / "shop" / "media" / p["sku"]
-            for f in sorted(folder.glob("*.jpg")) if folder.exists() else []:
-                dest = storage.dest_path(row, None, "image", f.name)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(f, dest)
-                db.add(KbMedia(product_id=row.id, variant_id=None, kind="image", original_name=f.name,
-                               path=storage.rel(dest), sha256=storage.sha256_file(dest), size=dest.stat().st_size,
-                               status="queued", stage="waiting", checks={"demo_placeholder": True}))
-        bump_version(db)
+        import_shop(db, get_settings().data_dir / "shop", DEMO_SECTIONS)
         db.commit()
     log.info("knowledge base seeded from the demo shop")
     return True

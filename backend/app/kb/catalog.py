@@ -109,12 +109,24 @@ def zone_id(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
 
 
-def advance_for(db: Session, zone: dict, total: int, delivery_charge: int, is_first_zone: bool) -> tuple[int, str]:
-    """(advance amount, human-readable payment terms) from the Payment section."""
+def advance_for(db: Session, zone: dict, total: int, delivery_charge: int, is_first_zone: bool,
+                reported: bool = False) -> tuple[int, str]:
+    """(advance amount, human-readable payment terms) from the Payment section.
+    reported: the fraud check found a report on the customer's number."""
     pay = sections(db).get("payment", {})
     rule = pay.get("advance_rule") or "No advance, full cash on delivery"
     numbers = ", ".join(f"{m} {pay.get(k)}" for m, k in (("bKash", "bkash_number"), ("Nagad", "nagad_number"),
                                                           ("Rocket", "rocket_number")) if pay.get(k))
+    if pay.get("bkash_number") and (pay.get("bkash_type") or "").startswith("Merchant"):
+        numbers = numbers.replace(f"bKash {pay['bkash_number']}",
+                                  f"bKash merchant {pay['bkash_number']}, use the Payment option, no extra charge")
+    if reported and pay.get("fraud_check"):
+        full = (pay.get("reported_advance") or "Full payment in advance").startswith("Full")
+        adv = total if full else delivery_charge
+        rest = total - adv
+        return adv, (f"This number has an earlier delivery report, so {adv} Tk must be paid in advance "
+                     f"({numbers or 'bKash/Nagad'}) before dispatch"
+                     + (f", the remaining {rest} Tk cash on delivery." if rest > 0 else ", nothing to pay on delivery."))
     adv = 0
     if rule.startswith("Delivery charge in advance outside"):
         adv = 0 if is_first_zone else delivery_charge

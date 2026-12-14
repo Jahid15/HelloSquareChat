@@ -90,6 +90,15 @@ class FollowUp(Base):
 ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled", "returned"]
 
 
+class FraudReport(Base):
+    """A phone number reported for refusing parcels / fake orders. Such numbers must pay in advance."""
+    __tablename__ = "fraud_reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    phone: Mapped[str] = mapped_column(String(20), index=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class ApiCall(Base):
     """One Claude API request: tokens and estimated dollar cost (the API usage ledger)."""
     __tablename__ = "api_calls"

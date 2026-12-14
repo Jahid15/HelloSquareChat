@@ -1,0 +1,92 @@
+{
+  "shop": {
+    "name": "HelloSquare",
+    "name_bn": "হ্যালোস্কয়ার",
+    "tagline": "Home decor lamps, home delivery all over Bangladesh, cash on delivery",
+    "about": "HelloSquare sells decorative lamps online through its website (hellosquare.online) and Facebook. Home delivery all over Bangladesh with cash on delivery: open and check the product in front of the delivery man before you pay.",
+    "categories": [
+      "Lamp",
+      "Home decor"
+    ],
+    "hotline": "01736300435",
+    "custom_fields": [
+      {
+        "label": "Website",
+        "value": "https://hellosquare.online"
+      }
+    ]
+  },
+  "delivery": {
+    "zones": [
+      {
+        "zone": "Inside Dhaka",
+        "areas": "Dhaka city",
+        "charge": 70,
+        "days": "1-2",
+        "cod": true
+      },
+      {
+        "zone": "Outside Dhaka",
+        "areas": "All other areas and districts of Bangladesh",
+        "charge": 150,
+        "days": "2-3",
+        "cod": true
+      }
+    ],
+    "failed_delivery": "If the customer refuses an undamaged parcel at the door or can't be reached, the phone number gets a delivery report, and the next order from that number must be paid in advance."
+  },
+  "payment": {
+    "methods": [
+      "Cash on delivery",
+      "bKash"
+    ],
+    "bkash_number": "01736300435",
+    "bkash_type": "Merchant (Payment)",
+    "advance_rule": "No advance, full cash on delivery",
+    "proof_required": [
+      "Transaction ID"
+    ],
+    "cod_fee_note": "No extra fee. Cash on delivery: pay the delivery man. bKash: use the Payment option to merchant number 01736300435; there is no cash-out charge or any other fee.",
+    "fraud_check": true,
+    "reported_advance": "Full payment in advance"
+  },
+  "order_process": {
+    "required_info": [
+      "Full name",
+      "Mobile number",
+      "Full address",
+      "District"
+    ],
+    "fake_order_measures": "Every order's phone number goes through a fraud check. A number with an earlier delivery report (refused parcel, fake order) must pay in advance by bKash Payment to 01736300435 before dispatch."
+  },
+  "returns": {
+    "open_box_check": true,
+    "return_window_days": 0,
+    "accepted_reasons": [
+      "Damaged on arrival"
+    ],
+    "return_shipping": "Shop pays",
+    "conditions": "Open and check the lamp in front of the delivery man. If it is in good condition, keep it. If it is damaged, you have two choices: (1) return it to the delivery man right away; you pay nothing, not even the delivery charge; or (2) keep the damaged lamp, pay the full amount, and we send you a new lamp very soon; when the new one arrives, give the damaged one back. Once you have taken the parcel from the delivery man, we are not responsible for any physical damage that happens after that.",
+    "non_returnable": "Physical damage after the parcel was accepted from the delivery man (dropped, broken, crushed, bent, torn or burnt shade) is not covered.",
+    "how_to_request": "At the door: tell the delivery man and hand the damaged lamp back, or keep it and message us to get a new one sent. For a fault later (warranty), message us with a photo or video of the problem.",
+    "notes": "Physical damage after the customer took the parcel from the delivery man (dropped, broken, crushed, torn shade) is NOT covered and NOT replaced: say this clearly and politely. Do not offer a replacement or a team check for physical damage. Only internal faults (LED, wiring, switch) within 1 year are replaced."
+  },
+  "warranty": {
+    "type": "Replacement",
+    "claim_process": "1 year warranty for internal faults only (LED, wiring, switch). Message us with a photo or video of the problem and the phone number used for the order; a team member checks it and arranges a replacement.",
+    "voids_warranty": "Physical damage of any kind (dropped, broken, crushed, torn or burnt shade, water damage). The warranty covers internal faults only.",
+    "notes": "Physical damage after the customer took the parcel from the delivery man (dropped, broken, crushed, torn shade) is NOT covered and NOT replaced: say this clearly and politely. Do not offer a replacement or a team check for physical damage. Only internal faults (LED, wiring, switch) within 1 year are replaced."
+  },
+  "support": {
+    "tone": "Friendly and respectful (apni)",
+    "disclose_ai": true,
+    "handover_topics": [
+      "Complaints",
+      "Returns and refunds",
+      "Wholesale",
+      "Payment problems",
+      "Angry customer"
+    ],
+    "notes": "Warranty claims for internal faults (LED not lighting, wiring, switch) go to a human after you collect the order phone number and a description of the problem. Physical damage after delivery is not covered: say so, do not hand it over as a replacement case."
+  }
+}

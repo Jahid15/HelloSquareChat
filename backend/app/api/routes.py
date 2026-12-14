@@ -11,8 +11,9 @@ from ..channels.meta import send_to_customer
 from ..config import get_settings
 from ..db import SessionLocal, get_db
 from ..kb import catalog
-from ..models import ORDER_STATUSES, ApiCall, Conversation, Customer, FollowUp, Message, Order
+from ..models import ORDER_STATUSES, ApiCall, Conversation, Customer, FollowUp, FraudReport, Message, Order
 from ..rag.index import indexes_ready
+from ..services import fraud
 from ..services.chat import Incoming, agent_reply, busy, handle_incoming
 
 router = APIRouter(prefix="/api")
@@ -213,6 +214,47 @@ def customers(db: Session = Depends(get_db)):
              "tags": c.tags, "orders": len(c.orders), "spent": sum(o.total for o in c.orders if o.status != "cancelled"),
              "conversation_id": c.conversation.id if c.conversation else None,
              "created_at": iso(c.created_at)} for c in rows]
+
+
+class FraudIn(BaseModel):
+    phone: str
+    reason: str | None = None
+
+
+def _phone_or_400(raw: str) -> str:
+    from ..llm.tools import PHONE_RE, normalize_phone
+    phone = normalize_phone(raw)
+    if not PHONE_RE.match(phone):
+        raise HTTPException(400, "Not a valid 11-digit Bangladeshi mobile number")
+    return phone
+
+
+@admin.get("/fraud-reports")
+def fraud_reports(db: Session = Depends(get_db)):
+    rows = db.scalars(select(FraudReport).order_by(FraudReport.id.desc()).limit(1000)).all()
+    return [{"id": r.id, "phone": r.phone, "reason": r.reason, "created_at": iso(r.created_at)} for r in rows]
+
+
+@admin.post("/fraud-reports")
+def add_fraud_report(body: FraudIn, db: Session = Depends(get_db)):
+    r = FraudReport(phone=_phone_or_400(body.phone), reason=(body.reason or "").strip() or None)
+    db.add(r)
+    db.commit()
+    return {"id": r.id, "phone": r.phone}
+
+
+@admin.delete("/fraud-reports/{rid}")
+def delete_fraud_report(rid: int, db: Session = Depends(get_db)):
+    r = db.get(FraudReport, rid) or _404()
+    db.delete(r)
+    db.commit()
+    return {"ok": True}
+
+
+@admin.get("/fraud-check")
+def fraud_check(phone: str, db: Session = Depends(get_db)):
+    p = _phone_or_400(phone)
+    return {"phone": p, **fraud.check(db, p)}
 
 
 @admin.patch("/customers/{cid}")

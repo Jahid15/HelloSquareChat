@@ -1,0 +1,109 @@
+{
+  "shop": {
+    "name": "HelloSquare",
+    "website": "https://hellosquare.online",
+    "note": "Real shop pack: one product, the Floral Dream Lamp (https://hellosquare.online/product/golden-lamp/). Load it with backend/scripts/load_shop.py."
+  },
+  "products": [
+    {
+      "sku": "LAMP-9",
+      "name": "Floral Dream Lamp",
+      "name_bn": "ফ্লোরাল ড্রিম ল্যাম্প",
+      "category": "Lamp",
+      "grade": "Imported non-brand",
+      "price": 1600,
+      "regular_price": 1800,
+      "stock": 20,
+      "aliases": [
+        "floral lamp",
+        "flower lamp",
+        "golden lamp",
+        "gold lamp",
+        "dream lamp",
+        "table lamp",
+        "bedside lamp",
+        "night lamp",
+        "desk lamp",
+        "reading lamp",
+        "wooden lamp",
+        "linen lamp",
+        "decor lamp",
+        "room lamp",
+        "lamp",
+        "ful lamp",
+        "fuler lamp",
+        "phool lamp",
+        "baati",
+        "bati",
+        "night light",
+        "ল্যাম্প",
+        "ফ্লোরাল ল্যাম্প",
+        "ফুলের ল্যাম্প",
+        "ফুল ল্যাম্প",
+        "গোল্ডেন ল্যাম্প",
+        "টেবিল ল্যাম্প",
+        "নাইট ল্যাম্প",
+        "বেডসাইড ল্যাম্প",
+        "বাতি",
+        "লাইট",
+        "কাঠের ল্যাম্প"
+      ],
+      "short_description": "Table lamp with a wooden base and a linen shade printed with golden flowers. Soft warm light, USB powered.",
+      "description": "A bedside / desk table lamp that makes a room corner cosy. The cylinder shade is white linen fabric with a gold-foil flower pattern on a steel frame with gold rims. With the light off the flowers look golden; when the lamp is on, the flowers glow and their outlines look darker, casting soft flower shadows. The base is solid wood with a rubber grip underneath so it sits firmly and does not slide. The LED light is fixed on the wooden base with steel clips, and the shade frame fits onto those clips. Soft warm (golden) light that is easy on the eyes at night. Runs from USB: a phone charger adapter, a power bank or a laptop. Good for the bedroom, study table, shelf or as a gift.",
+      "visual_description": "Round cylinder lamp shade, white linen with outlined five-petal flowers in gold foil (the outlines look dark when the lamp is lit), gold metal rims at top and bottom, short light-wood stem on a round light-wood base, thin white USB cable with a small on/off switch. Comes in a brown box printed 'LED DESK LAMP'.",
+      "specs": [
+        {
+          "label": "Total height",
+          "value": "25 cm (about 9.5-10 inch)"
+        },
+        {
+          "label": "Shade",
+          "value": "13 cm (about 5 inch) wide, about 18 cm tall"
+        },
+        {
+          "label": "Base",
+          "value": "Round solid wood, 10 cm (4 inch) wide, rubber grip underneath"
+        },
+        {
+          "label": "Shade material",
+          "value": "White linen fabric with a gold-foil flower print (outlines look darker when lit)"
+        },
+        {
+          "label": "Shade frame",
+          "value": "Steel, gold-coloured rims"
+        },
+        {
+          "label": "Light",
+          "value": "LED, soft warm (golden) light, fixed to the wooden base with steel clips"
+        },
+        {
+          "label": "Power",
+          "value": "USB cable with an on/off switch on the cable. Works with a phone charger adapter, power bank or laptop USB port"
+        },
+        {
+          "label": "Battery",
+          "value": "No built-in battery: it lights while plugged into USB (a power bank keeps it on during load-shedding)"
+        },
+        {
+          "label": "Materials",
+          "value": "Wood + linen + steel"
+        },
+        {
+          "label": "Weight",
+          "value": "About 0.7 kg"
+        }
+      ],
+      "in_box": [
+        "Wooden base with the LED and two steel clips",
+        "Linen floral shade on a steel frame (packed separately, you fit it)",
+        "USB cable with on/off switch (attached to the base)",
+        "Brown 'LED DESK LAMP' box"
+      ],
+      "usage": "Setting it up: the wooden base has the LED light fixed on it with steel clips, one on each side of the LED. Press those two steel clips inwards firmly with your fingers, then push the shade's steel frame all the way down over the clips and let go; the clips hold the shade. Plug the USB cable into a phone charger adapter, power bank or laptop and turn it on with the switch on the cable. To remove the shade, press the clips again and lift it off. Care: wipe the shade with a dry soft cloth; keep it away from water.",
+      "weight_kg": 0.7,
+      "warranty": "1 year warranty for internal faults (LED, wiring, switch). Physical damage is not covered.",
+      "returnable": true,
+      "notes": "This is the only product in the knowledge base. Do not promise a charger adapter in the box; it is USB powered and any phone charger adapter works. The shop's website product page is https://hellosquare.online/product/golden-lamp/ (product code LAMP-9)."
+    }
+  ]
+}
