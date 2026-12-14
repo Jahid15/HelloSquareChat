@@ -14,6 +14,7 @@ chats to a human. Shop staff manage everything from a responsive web dashboard.
 | Customer chat (try a question or a product photo) | <https://hellosquarechat.147-139-190-202.sslip.io/chat> |
 | API docs | <https://hellosquarechat.147-139-190-202.sslip.io/docs> |
 | Source code | <https://github.com/Jahid15/HelloSquareChat> |
+| Project files (Google Drive) | <https://drive.google.com/drive/folders/10tBZywNz6_w_8ghB9jrAwrkYfVO-wPIr?usp=sharing> |
 
 The live demo runs on an Alibaba Cloud VPS (2 vCPU, 1 GB RAM shared with another site) as a systemd
 service behind nginx with a Let's Encrypt HTTPS certificate: Python 3.12, SQLite, int8 ONNX models
